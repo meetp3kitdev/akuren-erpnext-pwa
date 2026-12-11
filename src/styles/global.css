@@ -160,7 +160,9 @@ textarea {
 
 .rail-item.active {
   color: var(--dock-ink-active);
-  background: var(--akuren-maroon-tint);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
 }
 
 .sidebar-header {
@@ -212,7 +214,8 @@ textarea {
 }
 
 .sidebar-link:hover {
-  background: var(--bg-subtle);
+  background: var(--akuren-maroon-tint);
+  color: var(--akuren-maroon-dark);
 }
 
 .sidebar-link.active {
@@ -957,7 +960,76 @@ textarea {
 }
 
 .sidebar-section-btn:hover {
-  background: var(--bg-subtle);
+  background: var(--akuren-maroon-tint);
+  color: var(--akuren-maroon-dark);
+}
+
+/* Right-side AI Assistant Panel (matches Screenshot 1) */
+.assistant-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  max-width: 360px;
+  z-index: 62;
+  background: var(--bg-card);
+  border-left: 1px solid var(--border-color);
+  box-shadow: var(--shadow-modal);
+  display: flex;
+  flex-direction: column;
+}
+
+.assistant-panel.expanded {
+  max-width: 560px;
+}
+
+.assistant-header {
+  height: var(--header-height);
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.assistant-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.assistant-footer {
+  padding: 10px 12px;
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  background: var(--bg-card);
+}
+
+.provider-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  cursor: pointer;
+}
+
+.provider-row:hover {
+  background: var(--akuren-maroon-tint);
+  border-color: rgba(156, 47, 42, 0.25);
+}
+
+.provider-mark {
+  width: 24px;
+  text-align: center;
+  font-weight: 700;
+  color: var(--akuren-maroon);
 }
 
 .sidebar-dropdown-children {

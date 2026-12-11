@@ -2,38 +2,51 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowLeftRight,
   Award,
   BarChart3,
   Bell,
+  Bot,
   Boxes,
   Building2,
   Calculator,
+  Calendar,
+  CheckCheck,
   ChevronDown,
   ChevronRight,
+  ClipboardCheck,
+  Clock,
   Database,
   Factory,
+  FileText,
   FolderKanban,
+  GitBranch,
   Globe,
   HeartHandshake,
   HelpCircle,
   Home,
   Info,
   Landmark,
+  Layers,
   LayoutDashboard,
   LayoutGrid,
   LogOut,
   Mail,
   Menu,
-  MessageSquare,
   Monitor,
   Package,
+  PackageCheck,
   Pencil,
+  Percent,
+  PiggyBank,
   Plug,
   Printer,
   QrCode,
+  Receipt,
   RefreshCw,
+  Scale,
   Search,
   Settings,
   ShieldCheck,
@@ -41,8 +54,13 @@ import {
   ShoppingCart,
   SlidersHorizontal,
   Store,
+  Target,
+  TrendingDown,
+  Truck,
   Users,
+  Warehouse,
   WifiOff,
+  Wrench,
   X,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
@@ -54,6 +72,7 @@ import { fetchNotifications, fetchWorkspaces } from '../api/workspace';
 import GlobalSearchModal from './GlobalSearchModal';
 import MySettingsModal from './MySettingsModal';
 import ManageSidebarModal from './ManageSidebarModal';
+import AssistantPanel from './AssistantPanel';
 
 const LANGUAGES = [
   { code: 'en', label: 'EN' },
@@ -65,6 +84,7 @@ const ICON_MAP = {
   SlidersHorizontal,
   Calculator,
   Package,
+  PackageCheck,
   ShoppingCart,
   Store,
   Factory,
@@ -87,6 +107,24 @@ const ICON_MAP = {
   ShoppingBag,
   LayoutDashboard,
   FolderKanban,
+  FileText,
+  Truck,
+  Receipt,
+  Monitor,
+  Percent,
+  PiggyBank,
+  Warehouse,
+  Scale,
+  Wrench,
+  Layers,
+  GitBranch,
+  Calendar,
+  ClipboardCheck,
+  Clock,
+  TrendingDown,
+  Target,
+  AlertTriangle,
+  CheckCheck,
 };
 
 export default function AppShell({ title, subtitle, showBack = false, activeModule, children }) {
@@ -107,6 +145,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
   const [editSidebarOpen, setEditSidebarOpen] = useState(false);
   const [manageDockOpen, setManageDockOpen] = useState(false);
   const [aboutModal, setAboutModal] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
 
   const [liveWorkspaces, setLiveWorkspaces] = useState([]);
   const [notifications, setNotifications] = useState([]);
@@ -138,14 +177,17 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
   const detectedModuleId = useMemo(() => {
     if (activeModule) return activeModule;
     const p = decodeURIComponent(location.pathname);
-    if (p.startsWith('/desk/setup')) return 'setup';
-    if (p.startsWith('/desk/accounting')) return 'accounting';
     if (p.startsWith('/desk/selling')) return 'selling';
+    if (p.startsWith('/desk/setup')) return 'setup';
+    if (p.startsWith('/desk/accounting') || p.startsWith('/desk/accounts')) return 'accounts';
     if (p.startsWith('/desk/buying')) return 'buying';
-    if (p.startsWith('/desk/manufacturing')) return 'manufacturing';
     if (p.startsWith('/desk/stock')) return 'stock';
+    if (p.startsWith('/desk/manufacturing')) return 'manufacturing';
+    if (p.startsWith('/desk/projects')) return 'projects';
+    if (p.startsWith('/desk/assets')) return 'assets';
+    if (p.startsWith('/desk/quality')) return 'quality';
     if (p.startsWith('/module/')) return p.split('/module/')[1];
-    if (p.startsWith('/reports') || p.startsWith('/desk/query-report')) return 'quality_reports';
+    if (p.startsWith('/reports') || p.startsWith('/desk/query-report')) return 'accounts';
     if (p.startsWith('/parts') || p.startsWith('/stock') || p.startsWith('/warehouses')) return 'stock';
 
     for (const mod of ERP_MODULES) {
@@ -165,7 +207,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
         return mod.id;
       }
     }
-    return 'setup';
+    return 'selling';
   }, [activeModule, location.pathname]);
 
   const currentModuleObj = useMemo(
@@ -282,11 +324,11 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
 
         <button
           type="button"
-          className="rail-item"
-          title="Stock & Scan"
-          onClick={() => navigate('/scan')}
+          className={`rail-item ${assistantOpen ? 'active' : ''}`}
+          title="AI Assistant"
+          onClick={() => setAssistantOpen((v) => !v)}
         >
-          <MessageSquare size={17} />
+          <Bot size={18} />
         </button>
 
         <div className="rail-divider" />
@@ -640,6 +682,15 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
 
             <button
               type="button"
+              className={`icon-btn mobile-only ${assistantOpen ? 'active' : ''}`}
+              onClick={() => setAssistantOpen((v) => !v)}
+              title="AI Assistant"
+            >
+              <Bot size={16} />
+            </button>
+
+            <button
+              type="button"
               className="avatar-circle mobile-only"
               style={{ width: 32, height: 32, fontSize: 13 }}
               onClick={() => setMySettingsOpen(true)}
@@ -739,6 +790,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
         moduleObj={currentModuleObj}
         onClose={() => setEditSidebarOpen(false)}
       />
+      <AssistantPanel isOpen={assistantOpen} onClose={() => setAssistantOpen(false)} />
 
       {/* Manage Dock Modal */}
       {manageDockOpen && (
