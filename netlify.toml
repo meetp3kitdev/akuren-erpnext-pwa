@@ -6,29 +6,29 @@
 
 [build.environment]
   NODE_VERSION = "22"
-  VITE_PWA_SANDBOX_MODE = "false"
+  VITE_PWA_SANDBOX_MODE = "true"
 
 [[redirects]]
   from = "/api/*"
-  to = "https://relating-motivated-daily-sage.trycloudflare.com/api/:splat"
+  to = "https://next.akuren.cloud/api/:splat"
   status = 200
   force = true
 
 [[redirects]]
   from = "/files/*"
-  to = "https://relating-motivated-daily-sage.trycloudflare.com/files/:splat"
+  to = "https://next.akuren.cloud/files/:splat"
   status = 200
   force = true
 
 [[redirects]]
   from = "/printview*"
-  to = "https://relating-motivated-daily-sage.trycloudflare.com/printview:splat"
+  to = "https://next.akuren.cloud/printview:splat"
   status = 200
   force = true
 
 [[redirects]]
   from = "/frappe-home"
-  to = "https://relating-motivated-daily-sage.trycloudflare.com/"
+  to = "https://next.akuren.cloud/"
   status = 200
   force = true
 
