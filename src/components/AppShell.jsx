@@ -77,7 +77,7 @@ import {
   getUserAbbr,
   resolveModuleWithPermissions,
 } from '../api/permissions';
-import { fetchNotifications, fetchWorkspaces } from '../api/workspace';
+import { fetchNotifications } from '../api/workspace';
 import { translateErpLabel } from '../utils/erpLabels';
 import GlobalSearchModal from './GlobalSearchModal';
 import MySettingsModal from './MySettingsModal';
@@ -198,12 +198,10 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
     return () => window.removeEventListener('akuren:network', onNet);
   }, []);
 
-  const [liveWorkspaces, setLiveWorkspaces] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [openGroups, setOpenGroups] = useState({});
 
   useEffect(() => {
-    fetchWorkspaces().then(setLiveWorkspaces).catch(() => {});
     fetchNotifications(12).then(setNotifications).catch(() => {});
 
     let lastSyncAt = 0;
@@ -211,7 +209,6 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
       const now = Date.now();
       if (now - lastSyncAt < 2000) return;
       lastSyncAt = now;
-      fetchWorkspaces(true).then(setLiveWorkspaces).catch(() => {});
       fetchNotifications(12).then(setNotifications).catch(() => {});
       refreshPermissions().catch(() => {});
       triggerLiveSync();
@@ -673,47 +670,16 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
           {/* Bottom Direct Links */}
           {(currentModuleObj.bottomLinks || []).map((item) => renderSidebarLink(item, false))}
 
-          {/* Live Server Workspaces Dropdown */}
-          {liveWorkspaces.length > 0 && (
-            <div className="sidebar-accordion-group" style={{ marginTop: 8 }}>
-              <button
-                type="button"
-                className="sidebar-section-btn"
-                onClick={() => toggleGroup('global', 'live_workspaces')}
-                aria-expanded={Boolean(openGroups['global:live_workspaces'])}
-              >
-                <Boxes size={15} color="var(--akuren-maroon)" />
-                <span style={{ flex: 1 }}>{t('desk.allErpWorkspaces')}</span>
-                {openGroups['global:live_workspaces'] ? (
-                  <ChevronDown size={14} />
-                ) : (
-                  <ChevronRight size={14} />
-                )}
-              </button>
-              {openGroups['global:live_workspaces'] && (
-                <div className="sidebar-dropdown-children">
-                  {liveWorkspaces.map((ws) => {
-                    const route = ws.fallbackRoute || `/desk/${ws.slug}`;
-                    return (
-                      <button
-                        key={ws.name}
-                        type="button"
-                        className={`sidebar-link nested ${location.pathname === route ? 'active' : ''}`}
-                        onClick={() => navigateAndClose(route)}
-                      >
-                        <span style={{ flex: 1, fontSize: 13 }}>
-                          {translateErpLabel(ws.title || ws.name, i18n.language)}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
           {/* Mobile Drawer User / My Settings Quick Footer */}
-          <div className="mobile-only" style={{ marginTop: 14, paddingTop: 10, borderTop: '1px solid var(--border-color)' }}>
+          <div
+            className="mobile-only stack-sm"
+            style={{
+              marginTop: 14,
+              paddingTop: 12,
+              borderTop: '1px solid var(--border-color)',
+              gap: 6,
+            }}
+          >
             <button
               type="button"
               className="sidebar-link"
@@ -722,16 +688,40 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
                 setMySettingsOpen(true);
               }}
             >
-              <Settings size={15} />
+              <Settings size={15} color="var(--text-secondary)" />
               <span>{t('desk.mySettings')}</span>
             </button>
+
             <button
               type="button"
               className="sidebar-link"
-              onClick={() => navigateAndClose('/more')}
+              onClick={() => {
+                setDrawerOpen(false);
+                setInstallShareOpen(true);
+              }}
             >
-              <SlidersHorizontal size={15} />
-              <span>{t('desk.pwaPreferences')}</span>
+              <Share2 size={15} color="var(--akuren-maroon)" />
+              <span>{t('pwa.shareAndInstall')}</span>
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              style={{
+                width: '100%',
+                justifyContent: 'center',
+                minHeight: 40,
+                marginTop: 4,
+                gap: 8,
+              }}
+              onClick={async () => {
+                setDrawerOpen(false);
+                await signOut();
+                navigate('/login', { replace: true });
+              }}
+            >
+              <LogOut size={15} />
+              <span>{t('auth.signOut')}</span>
             </button>
           </div>
         </div>

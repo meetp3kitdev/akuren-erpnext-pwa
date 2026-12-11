@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -6,16 +6,13 @@ import {
   Boxes,
   Download,
   Globe,
-  LogOut,
   Moon,
   Server,
   Settings,
-  Share2,
   Sun,
   User as UserIcon,
 } from 'lucide-react';
 import AppShell from '../components/AppShell';
-import InstallShareModal from '../components/InstallShareModal';
 import { useAuth } from '../hooks/useAuth';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useTheme } from '../hooks/useTheme';
@@ -41,22 +38,16 @@ const SINGLE_SETTINGS = [
 
 export default function MoreSettingsPage() {
   const { t, i18n } = useTranslation();
-  const { user, company, permissions, signOut } = useAuth();
+  const { user, company, permissions } = useAuth();
   const isOnline = useOnlineStatus();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
-  const [installModalOpen, setInstallModalOpen] = useState(false);
   const { canNativeInstall, triggerNativeInstall } = usePwaInstall();
 
   const visibleSettings = SINGLE_SETTINGS.filter((dt) => canReadDocType(permissions, dt));
   const displayRoles = (permissions?.roles || []).filter((r) => !['All', 'Guest'].includes(r));
   const abbr = getUserAbbr(user, permissions);
-
-  const handleSignOut = async () => {
-    await signOut();
-    navigate('/login', { replace: true });
-  };
 
   const targetLabel =
     import.meta.env.VITE_API_BASE_URL ||
@@ -175,16 +166,6 @@ export default function MoreSettingsPage() {
               <span>{t('settings.installPwa')}</span>
             </button>
           )}
-
-          <button
-            type="button"
-            className="btn btn-outline btn-block"
-            style={{ justifyContent: 'flex-start' }}
-            onClick={() => setInstallModalOpen(true)}
-          >
-            <Share2 size={18} color="var(--akuren-maroon)" />
-            <span>{t('pwa.shareAndInstall')}</span>
-          </button>
         </div>
 
         {/* Language */}
@@ -223,14 +204,7 @@ export default function MoreSettingsPage() {
           </div>
           <div style={{ color: 'var(--text-muted)', wordBreak: 'break-all' }}>{targetLabel}</div>
         </div>
-
-        <button type="button" className="btn btn-primary btn-block" onClick={handleSignOut}>
-          <LogOut size={18} />
-          <span>{t('auth.signOut')}</span>
-        </button>
       </div>
-
-      <InstallShareModal isOpen={installModalOpen} onClose={() => setInstallModalOpen(false)} />
     </AppShell>
   );
 }
