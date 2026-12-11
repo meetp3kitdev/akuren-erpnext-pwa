@@ -12,10 +12,15 @@ export default defineConfig(({ mode }) => {
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
+          'fonts/InterVariable.woff2',
+          'fonts/InterVariable-Italic.woff2',
           'icons/akuren-icon.png',
           'icons/akuren-logo.png',
           'icons/akuren-icon.svg',
           'icons/apple-touch-icon.png',
+          'icons/akuren-app-192.png',
+          'icons/akuren-app-512.png',
+          'icons/akuren-maskable-512.png',
           'icons/icon-192.png',
           'icons/icon-512.png',
         ],
@@ -31,19 +36,19 @@ export default defineConfig(({ mode }) => {
           start_url: '/',
           icons: [
             {
-              src: '/icons/icon-192.png',
+              src: '/icons/akuren-app-192.png',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/icons/icon-512.png',
+              src: '/icons/akuren-app-512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/icons/icon-512.png',
+              src: '/icons/akuren-maskable-512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',

@@ -1,3 +1,19 @@
+@font-face {
+  font-family: 'InterVariable';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/InterVariable.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'InterVariable';
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/InterVariable-Italic.woff2') format('woff2');
+}
+
 :root,
 [data-theme='light'] {
   /* Exact Akuren Brand Palette from apps/akuren_erp/public/css/akuren_desk.css & akuren_web.css */
@@ -50,7 +66,7 @@
   --rail-width: 60px;
   --sidebar-width: 236px;
   --bottom-nav-height: 62px;
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans Gujarati', 'Noto Sans Devanagari', sans-serif;
+  --font-sans: 'InterVariable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans Gujarati', 'Noto Sans Devanagari', sans-serif;
 }
 
 [data-theme='dark'] {

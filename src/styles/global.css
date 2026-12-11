@@ -11,6 +11,7 @@ body {
   background-color: var(--bg-desk);
   color: var(--text-primary);
   font-family: var(--font-sans);
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   font-size: 14.5px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
