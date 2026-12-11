@@ -333,7 +333,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
 
         <div className="rail-divider" />
 
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'center' }}>
+        <div className="rail-icons-scroll">
           {dockModules.map((mod) => {
             const Icon = ICON_MAP[mod.icon] || Package;
             const active = detectedModuleId === mod.id;
@@ -352,7 +352,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
         </div>
 
         {/* Bottom User Avatar Button */}
-        <div style={{ position: 'relative', marginTop: 8 }}>
+        <div className="rail-user-wrap">
           <button
             type="button"
             className="avatar-circle"
