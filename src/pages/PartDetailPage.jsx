@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -42,23 +42,37 @@ export default function PartDetailPage() {
   const [error, setError] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
   const [previewUrl, setPreviewUrl] = useState('');
+  const cameraInputRef = useRef(null);
+  const galleryInputRef = useRef(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const loadData = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     setError('');
     try {
-      const [detail, binList, files] = await Promise.all([
-        fetchItemDetail(decodedCode),
+      const detail = await fetchItemDetail(decodedCode);
+      const targetDocName = detail?.name || decodedCode;
+      const [binList, files] = await Promise.all([
         fetchItemBins(decodedCode).catch(() => []),
-        fetchItemAttachments(decodedCode).catch(() => []),
+        fetchItemAttachments(targetDocName).catch(() => []),
       ]);
       setItem(detail);
       setBins(binList);
-      setAttachments(files.filter((f) => isImageUrl(f.file_url || f.file_name)));
+
+      const imageFiles = files.filter(
+        (f) => isImageUrl(f.file_url || f.file_name) || f.file_url === detail?.image
+      );
+      if (detail?.image && !imageFiles.some((f) => f.file_url === detail.image)) {
+        imageFiles.unshift({
+          name: `primary-${targetDocName}`,
+          file_name: detail.item_name || targetDocName,
+          file_url: detail.image,
+        });
+      }
+      setAttachments(imageFiles);
     } catch (err) {
       setError(err?.message || t('common.loadError'));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [decodedCode, t]);
 
@@ -66,7 +80,7 @@ export default function PartDetailPage() {
     loadData();
   }, [loadData]);
 
-  useLiveSync(loadData);
+  useLiveSync(() => loadData({ silent: true }));
 
   const handleUploadPhotos = async (e) => {
     const files = Array.from(e.target.files || []);
@@ -74,18 +88,36 @@ export default function PartDetailPage() {
     setUploading(true);
     setError('');
     setStatusMsg('');
+    const targetDocName = item?.name || decodedCode;
     try {
+      const newlyUploaded = [];
       for (const f of files) {
         const compressed = await compressImageFile(f);
-        await uploadItemPhoto(decodedCode, compressed, false);
+        const uploaded = await uploadItemPhoto(targetDocName, compressed, false);
+        if (uploaded?.file_url) {
+          newlyUploaded.push(uploaded);
+        }
       }
+
+      if (newlyUploaded.length === 0) {
+        throw new Error(t('common.saveError'));
+      }
+
+      if (!item?.image && newlyUploaded[0]?.file_url) {
+        await updateItem(targetDocName, { image: newlyUploaded[0].file_url }).catch(() => {});
+      }
+
+      setAttachments((prev) => {
+        const seen = new Set(prev.map((x) => x.file_url));
+        return [...newlyUploaded.filter((x) => !seen.has(x.file_url)), ...prev];
+      });
       setStatusMsg(t('parts.uploadSuccess'));
-      await loadData();
+      await loadData({ silent: true });
     } catch (err) {
       setError(err?.message || t('common.saveError'));
     } finally {
       setUploading(false);
-      e.target.value = '';
+      if (e.target) e.target.value = '';
     }
   };
 
@@ -317,32 +349,45 @@ export default function PartDetailPage() {
           {tab === 'photos' && (
             <div className="erp-card stack-md">
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <label className="btn btn-primary" style={{ flex: 1, cursor: 'pointer' }}>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  style={{ flex: 1 }}
+                  disabled={uploading}
+                  onClick={() => cameraInputRef.current?.click()}
+                >
                   <Camera size={18} />
                   <span>{uploading ? t('common.saving') : t('parts.capturePhoto')}</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    multiple
-                    disabled={uploading}
-                    style={{ display: 'none' }}
-                    onChange={handleUploadPhotos}
-                  />
-                </label>
+                </button>
+                <input
+                  ref={cameraInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  disabled={uploading}
+                  style={{ position: 'fixed', left: '-9999px', width: 1, height: 1, opacity: 0 }}
+                  onChange={handleUploadPhotos}
+                />
 
-                <label className="btn btn-secondary" style={{ flex: 1, cursor: 'pointer' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ flex: 1 }}
+                  disabled={uploading}
+                  onClick={() => galleryInputRef.current?.click()}
+                >
                   <ImageIcon size={18} />
-                  <span>{t('parts.galleryPhoto')}</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    disabled={uploading}
-                    style={{ display: 'none' }}
-                    onChange={handleUploadPhotos}
-                  />
-                </label>
+                  <span>{uploading ? t('common.saving') : t('parts.galleryPhoto')}</span>
+                </button>
+                <input
+                  ref={galleryInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  disabled={uploading}
+                  style={{ position: 'fixed', left: '-9999px', width: 1, height: 1, opacity: 0 }}
+                  onChange={handleUploadPhotos}
+                />
               </div>
 
               {attachments.length === 0 ? (

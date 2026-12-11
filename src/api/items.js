@@ -179,13 +179,28 @@ export async function fetchItemAttachments(itemCode) {
           ['attached_to_name', '=', itemCode],
         ]),
         order_by: 'creation desc',
-        limit_page_length: 50,
+        limit_page_length: 100,
       },
     });
     remote = res?.data || [];
   } catch {
     remote = [];
   }
+
+  if (remote.length === 0) {
+    try {
+      const docRes = await apiRequest('/api/method/frappe.desk.form.load.getdoc', {
+        params: { doctype: 'Item', name: itemCode },
+      });
+      const attached = docRes?.docinfo?.attachments || [];
+      if (Array.isArray(attached) && attached.length > 0) {
+        remote = attached;
+      }
+    } catch {
+      // Ignore fallback failure if offline or unauthorized
+    }
+  }
+
   return isSandboxMode() ? mergeSandboxFiles('Item', itemCode, remote) : remote;
 }
 
@@ -194,18 +209,20 @@ export async function uploadItemPhoto(itemCode, file, isPrivate = false) {
     return await saveSandboxFile('Item', itemCode, file);
   }
 
+  const fileName = file?.name || `part-${Date.now()}.jpg`;
   const formData = new FormData();
-  formData.append('file', file, file.name || `part-${Date.now()}.jpg`);
+  formData.append('file', file, fileName);
   formData.append('doctype', 'Item');
   formData.append('docname', itemCode);
   formData.append('is_private', isPrivate ? '1' : '0');
+  formData.append('from_form', '1');
 
   const res = await apiRequest('/api/method/upload_file', {
     method: 'POST',
     body: formData,
     isFormData: true,
   });
-  return res?.message || res;
+  return res?.message || res?.data || res;
 }
 
 export async function lookupItemByBarcode(barcode) {

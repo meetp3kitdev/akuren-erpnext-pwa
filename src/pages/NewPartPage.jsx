@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Camera, QrCode, Trash2 } from 'lucide-react';
+import { Camera, Image as ImageIcon, QrCode, Trash2 } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import BarcodeScannerModal from '../components/BarcodeScannerModal';
 import { createItem, fetchItemGroups, fetchUoms, updateItem, uploadItemPhoto } from '../api/items';
@@ -26,6 +26,8 @@ export default function NewPartPage() {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const cameraInputRef = useRef(null);
+  const galleryInputRef = useRef(null);
 
   useEffect(() => {
     fetchItemGroups()
@@ -239,20 +241,43 @@ export default function NewPartPage() {
 
         {/* Multi-photo Mobile Camera Capture */}
         <div className="erp-card">
-          <div className="section-header">
+          <div className="section-header" style={{ flexWrap: 'wrap', gap: 8 }}>
             <h2 className="section-title">{t('parts.photos')}</h2>
-            <label className="btn btn-amber btn-sm" style={{ cursor: 'pointer' }}>
-              <Camera size={16} />
-              <span>{t('parts.addPhotos')}</span>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                type="button"
+                className="btn btn-amber btn-sm"
+                onClick={() => cameraInputRef.current?.click()}
+              >
+                <Camera size={16} />
+                <span>{t('parts.capturePhoto')}</span>
+              </button>
               <input
+                ref={cameraInputRef}
                 type="file"
                 accept="image/*"
                 capture="environment"
-                multiple
-                style={{ display: 'none' }}
+                style={{ position: 'fixed', left: '-9999px', width: 1, height: 1, opacity: 0 }}
                 onChange={handlePhotoSelect}
               />
-            </label>
+
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => galleryInputRef.current?.click()}
+              >
+                <ImageIcon size={16} />
+                <span>{t('parts.galleryPhoto')}</span>
+              </button>
+              <input
+                ref={galleryInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                style={{ position: 'fixed', left: '-9999px', width: 1, height: 1, opacity: 0 }}
+                onChange={handlePhotoSelect}
+              />
+            </div>
           </div>
 
           {photos.length === 0 ? (
