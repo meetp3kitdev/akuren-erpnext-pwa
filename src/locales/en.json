@@ -202,5 +202,25 @@
     "erpnextServer": "ERPNext Connection",
     "online": "Online",
     "offline": "Offline"
+  },
+  "pwa": {
+    "modalTitle": "Install & Share Akuren ERP",
+    "shareAndInstall": "Share & Install (iPhone / Android)",
+    "shareTitle": "Share App with iPhone & Team",
+    "shareDesc": "Send this link via WhatsApp, AirDrop, or SMS. On iPhone, open the link in Safari and tap Add to Home Screen.",
+    "shareButton": "Share Link",
+    "copyLink": "Copy",
+    "copied": "Copied",
+    "whatsappShareIntro": "Open Akuren ERP Mobile App (on iPhone open in Safari → Share → Add to Home Screen):",
+    "alreadyInstalled": "Akuren ERP is installed on this device in standalone app mode.",
+    "openInSafariHint": "You are viewing this inside an in-app browser. Tap ••• or the Safari icon to Open in Safari first — Apple only allows installing apps from Safari.",
+    "iosTitle": "How to Install on iPhone (iOS Safari)",
+    "iosStep1": "Open this page in Safari on your iPhone.",
+    "iosStep2": "Tap the Share button (box with upward arrow) at the bottom of Safari.",
+    "iosStep3": "Scroll down and tap \"Add to Home Screen\", then tap \"Add\".",
+    "iosBannerShort": "Install Akuren ERP on your iPhone: tap Share → Add to Home Screen.",
+    "howToInstall": "Install Guide",
+    "androidTitle": "How to Install on Android (Chrome)",
+    "androidSteps": "Tap the Chrome ⋮ menu at top-right → \"Install app\" or \"Add to Home screen\"."
   }
 }

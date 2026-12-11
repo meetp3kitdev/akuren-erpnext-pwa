@@ -202,5 +202,25 @@
     "erpnextServer": "ERPNext કનેક્શન",
     "online": "ઓનલાઇન",
     "offline": "ઓફલાઇન"
+  },
+  "pwa": {
+    "modalTitle": "એપ ઇન્સ્ટોલ અને શેર કરો (iPhone / Android)",
+    "shareAndInstall": "શેર અને ઇન્સ્ટોલ કરો (iPhone / Android)",
+    "shareTitle": "iPhone અને ટીમ સાથે એપ શેર કરો",
+    "shareDesc": "આ લિંક WhatsApp, AirDrop અથવા SMS થી મોકલો. iPhone માં Safari માં ખોલી 'Add to Home Screen' કરો.",
+    "shareButton": "લિંક શેર કરો",
+    "copyLink": "કોપી",
+    "copied": "કોપી થઈ",
+    "whatsappShareIntro": "Akuren ERP મોબાઇલ એપ ખોલો (iPhone માં Safari માં ખોલી → Share → Add to Home Screen કરો):",
+    "alreadyInstalled": "Akuren ERP આ ડિવાઇસ પર એપ તરીકે ઇન્સ્ટોલ થઈ ગઈ છે.",
+    "openInSafariHint": "તમે અત્યારે WhatsApp/એપ બ્રાઉઝરમાં છો. iPhone પર ઇન્સ્ટોલ કરવા માટે પહેલા ••• અથવા Safari આઇકન પર ટેપ કરીને Safari માં ખોલો.",
+    "iosTitle": "iPhone (iOS Safari) માં ઇન્સ્ટોલ કરવાની રીત",
+    "iosStep1": "તમારા iPhone ના Safari બ્રાઉઝરમાં આ લિંક ખોલો.",
+    "iosStep2": "Safari માં નીચે Share બટન (ઉપર તીર વાળો બોક્સ) પર ટેપ કરો.",
+    "iosStep3": "નીચે સ્ક્રોલ કરી \"Add to Home Screen\" અને પછી \"Add\" પર ટેપ કરો.",
+    "iosBannerShort": "iPhone માં Akuren ERP એપ ઉમેરવા: Share → Add to Home Screen પર ટેપ કરો.",
+    "howToInstall": "ઇન્સ્ટોલ ગાઇડ",
+    "androidTitle": "Android (Chrome) માં ઇન્સ્ટોલ કરવાની રીત",
+    "androidSteps": "Chrome ના ⋮ મેનુ → \"Install app\" અથવા \"Add to Home screen\" પર ટેપ કરો."
   }
 }

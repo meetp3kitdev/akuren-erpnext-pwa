@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Share2, Smartphone } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { sendEmailLoginLink } from '../api/auth';
+import { usePwaInstall } from '../hooks/usePwaInstall';
+import InstallShareModal from '../components/InstallShareModal';
 
 const LANGUAGES = [
   { code: 'en', label: 'English' },
@@ -23,6 +25,8 @@ export default function LoginPage() {
   const [sendingLink, setSendingLink] = useState(false);
   const [error, setError] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
+  const [installModalOpen, setInstallModalOpen] = useState(false);
+  const { isIos, isStandalone } = usePwaInstall();
 
   const handleLangChange = (e) => {
     const lang = e.target.value;
@@ -182,7 +186,25 @@ export default function LoginPage() {
             </button>
           </div>
         </form>
+
+        <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border-color)' }}>
+          {isIos && !isStandalone && (
+            <div style={{ fontSize: 12, color: 'var(--akuren-maroon)', fontWeight: 600, marginBottom: 8 }}>
+              {t('pwa.iosBannerShort')}
+            </div>
+          )}
+          <button
+            type="button"
+            className="btn btn-outline btn-block btn-sm"
+            onClick={() => setInstallModalOpen(true)}
+          >
+            {isIos ? <Smartphone size={15} /> : <Share2 size={15} />}
+            <span>{t('pwa.shareAndInstall')}</span>
+          </button>
+        </div>
       </div>
+
+      <InstallShareModal isOpen={installModalOpen} onClose={() => setInstallModalOpen(false)} />
     </div>
   );
 }

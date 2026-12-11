@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,13 +10,16 @@ import {
   Moon,
   Server,
   Settings,
+  Share2,
   Sun,
   User as UserIcon,
 } from 'lucide-react';
 import AppShell from '../components/AppShell';
+import InstallShareModal from '../components/InstallShareModal';
 import { useAuth } from '../hooks/useAuth';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useTheme } from '../hooks/useTheme';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 import { translateErpLabel } from '../utils/erpLabels';
 
 const LANGUAGES = [
@@ -42,22 +45,8 @@ export default function MoreSettingsPage() {
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
-  const [installPrompt, setInstallPrompt] = useState(null);
-
-  useEffect(() => {
-    const handler = (e) => {
-      e.preventDefault();
-      setInstallPrompt(e);
-    };
-    window.addEventListener('beforeinstallprompt', handler);
-    return () => window.removeEventListener('beforeinstallprompt', handler);
-  }, []);
-
-  const handleInstall = async () => {
-    if (!installPrompt) return;
-    await installPrompt.prompt();
-    setInstallPrompt(null);
-  };
+  const [installModalOpen, setInstallModalOpen] = useState(false);
+  const { canNativeInstall, triggerNativeInstall } = usePwaInstall();
 
   const handleSignOut = async () => {
     await signOut();
@@ -153,17 +142,27 @@ export default function MoreSettingsPage() {
             <span>{theme === 'dark' ? 'Switch to Light Desk Theme' : 'Switch to Dark Desk Theme'}</span>
           </button>
 
-          {installPrompt && (
+          {canNativeInstall && (
             <button
               type="button"
               className="btn btn-amber btn-block"
               style={{ justifyContent: 'flex-start' }}
-              onClick={handleInstall}
+              onClick={triggerNativeInstall}
             >
               <Download size={18} />
               <span>{t('settings.installPwa')}</span>
             </button>
           )}
+
+          <button
+            type="button"
+            className="btn btn-outline btn-block"
+            style={{ justifyContent: 'flex-start' }}
+            onClick={() => setInstallModalOpen(true)}
+          >
+            <Share2 size={18} color="var(--akuren-maroon)" />
+            <span>{t('pwa.shareAndInstall')}</span>
+          </button>
         </div>
 
         {/* Language */}
@@ -208,6 +207,8 @@ export default function MoreSettingsPage() {
           <span>{t('auth.signOut')}</span>
         </button>
       </div>
+
+      <InstallShareModal isOpen={installModalOpen} onClose={() => setInstallModalOpen(false)} />
     </AppShell>
   );
 }

@@ -49,10 +49,12 @@ import {
   Scale,
   Search,
   Settings,
+  Share2,
   ShieldCheck,
   ShoppingBag,
   ShoppingCart,
   SlidersHorizontal,
+  Smartphone,
   Store,
   Target,
   TrendingDown,
@@ -67,6 +69,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useUserPreferences } from '../hooks/useUserPreferences';
 import { triggerLiveSync } from '../hooks/useLiveSync';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 import { ERP_MODULES } from '../config/erpModules';
 import { fetchNotifications, fetchWorkspaces } from '../api/workspace';
 import { translateErpLabel } from '../utils/erpLabels';
@@ -74,6 +77,7 @@ import GlobalSearchModal from './GlobalSearchModal';
 import MySettingsModal from './MySettingsModal';
 import ManageSidebarModal from './ManageSidebarModal';
 import AssistantPanel from './AssistantPanel';
+import InstallShareModal from './InstallShareModal';
 
 const LANGUAGES = [
   { code: 'en', label: 'EN' },
@@ -177,6 +181,8 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
   const [manageDockOpen, setManageDockOpen] = useState(false);
   const [aboutModal, setAboutModal] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [installShareOpen, setInstallShareOpen] = useState(false);
+  const { isIos, isStandalone, bannerDismissed, dismissBanner } = usePwaInstall();
 
   const [liveWorkspaces, setLiveWorkspaces] = useState([]);
   const [notifications, setNotifications] = useState([]);
@@ -442,6 +448,17 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
               >
                 <Monitor size={15} />
                 <span>{t('desk.manageDock')}</span>
+              </button>
+              <button
+                type="button"
+                className="popover-item"
+                onClick={() => {
+                  setUserMenuOpen(false);
+                  setInstallShareOpen(true);
+                }}
+              >
+                <Share2 size={15} />
+                <span>{t('pwa.shareAndInstall')}</span>
               </button>
               <button
                 type="button"
@@ -771,6 +788,33 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
               <span>{t('common.offlineBanner')}</span>
             </div>
           )}
+          {isIos && !isStandalone && !bannerDismissed && (
+            <div className="banner banner-info row-between" role="region" style={{ marginBottom: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
+                <Smartphone size={16} style={{ flexShrink: 0 }} />
+                <span style={{ fontSize: 12.5 }}>{t('pwa.iosBannerShort')}</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  style={{ minHeight: 30, padding: '0 10px', fontSize: 12 }}
+                  onClick={() => setInstallShareOpen(true)}
+                >
+                  {t('pwa.howToInstall')}
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  style={{ width: 28, height: 28 }}
+                  onClick={dismissBanner}
+                  aria-label={t('common.close')}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            </div>
+          )}
           {children}
         </main>
       </div>
@@ -841,6 +885,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
         onClose={() => setEditSidebarOpen(false)}
       />
       <AssistantPanel isOpen={assistantOpen} onClose={() => setAssistantOpen(false)} />
+      <InstallShareModal isOpen={installShareOpen} onClose={() => setInstallShareOpen(false)} />
 
       {/* Manage Dock Modal */}
       {manageDockOpen && (
