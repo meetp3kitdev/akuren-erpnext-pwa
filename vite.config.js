@@ -50,7 +50,7 @@ export default defineConfig(({ mode }) => {
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api\//, /^\/files\//, /^\/assets\//],
+          navigateFallbackDenylist: [/^\/api\//, /^\/files\//, /^\/assets\//, /^\/frappe-home/],
           runtimeCaching: [
             {
               urlPattern: /^\/files\/.*/i,
@@ -92,6 +92,12 @@ export default defineConfig(({ mode }) => {
           target: proxyTarget,
           changeOrigin: true,
           secure: true,
+        },
+        '/frappe-home': {
+          target: proxyTarget,
+          changeOrigin: true,
+          secure: true,
+          rewrite: () => '/',
         },
       },
     },

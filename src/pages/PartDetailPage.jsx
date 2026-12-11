@@ -24,6 +24,7 @@ import { resolveFileUrl } from '../api/client';
 import { compressImageFile, isImageUrl } from '../utils/image';
 import { formatCurrency, formatQty } from '../utils/formatters';
 import { useAuth } from '../hooks/useAuth';
+import { useLiveSync } from '../hooks/useLiveSync';
 
 export default function PartDetailPage() {
   const { itemCode } = useParams();
@@ -64,6 +65,8 @@ export default function PartDetailPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useLiveSync(loadData);
 
   const handleUploadPhotos = async (e) => {
     const files = Array.from(e.target.files || []);

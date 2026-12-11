@@ -25,6 +25,7 @@ import { fetchLowStockItems, fetchRecentStockEntries } from '../api/stock';
 import { listDocs } from '../api/doctype';
 import { docStatusBadge, formatCurrency } from '../utils/formatters';
 import { useAuth } from '../hooks/useAuth';
+import { useLiveSync } from '../hooks/useLiveSync';
 
 export default function DashboardPage() {
   const { t } = useTranslation();
@@ -38,6 +39,9 @@ export default function DashboardPage() {
   const [recentEntries, setRecentEntries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [syncTick, setSyncTick] = useState(0);
+
+  useLiveSync(() => setSyncTick((n) => n + 1));
 
   useEffect(() => {
     let active = true;
@@ -68,7 +72,7 @@ export default function DashboardPage() {
     return () => {
       active = false;
     };
-  }, [t]);
+  }, [syncTick, t]);
 
   const shortcuts = [
     { label: t('dashboard.scanPart'), icon: QrCode, color: '#9c2f2a', bg: '#f8eae9', to: '/scan' },

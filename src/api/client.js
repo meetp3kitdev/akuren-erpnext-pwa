@@ -36,20 +36,25 @@ export function clearCsrfToken() {
 
 export async function ensureCsrfToken(forceRefresh = false) {
   if (cachedCsrfToken && !forceRefresh) return cachedCsrfToken;
-  try {
-    const res = await fetch(buildApiUrl('/'), {
-      method: 'GET',
-      credentials: 'include',
-    });
-    if (!res.ok) return null;
-    const html = await res.text();
-    const match = html.match(/csrf_token["']?\s*[:=]\s*["']([a-f0-9]{20,})["']/i);
-    if (match && match[1]) {
-      cachedCsrfToken = match[1];
-      return cachedCsrfToken;
+  const candidates = ['/frappe-home', '/printview', '/'];
+  for (const candidate of candidates) {
+    try {
+      const res = await fetch(buildApiUrl(candidate), {
+        method: 'GET',
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      if (!res.ok) continue;
+      const html = await res.text();
+      const match = html.match(/csrf_token["']?\s*[:=]\s*["']([a-zA-Z0-9_-]{16,})["']/i);
+      const token = match && match[1];
+      if (token && !['none', 'null', 'undefined'].includes(token.toLowerCase())) {
+        cachedCsrfToken = token;
+        return cachedCsrfToken;
+      }
+    } catch {
+      // Try next endpoint
     }
-  } catch {
-    // Ignore when offline or cross-origin HTML fetch is disallowed
   }
   return null;
 }
@@ -158,6 +163,7 @@ export async function apiRequest(path, options = {}) {
   const res = await fetch(url, {
     method: upperMethod,
     credentials: 'include',
+    cache: 'no-store',
     headers: finalHeaders,
     body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
   });

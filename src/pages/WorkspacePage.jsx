@@ -7,6 +7,7 @@ import { deskRouteForLink, fetchWorkspacePage } from '../api/workspace';
 import { listDocs } from '../api/doctype';
 import { ERP_MODULES } from '../config/erpModules';
 import { translateErpLabel } from '../utils/erpLabels';
+import { useLiveSync } from '../hooks/useLiveSync';
 
 function QuickListBlock({ ql, navigate }) {
   const { t, i18n } = useTranslation();
@@ -114,6 +115,10 @@ export default function WorkspacePage() {
   useEffect(() => {
     loadWorkspace();
   }, [effectiveSlug]);
+
+  useLiveSync(() => {
+    loadWorkspace();
+  });
 
   const fallbackMod =
     ERP_MODULES.find((m) => m.id === effectiveSlug || m.label.toLowerCase() === effectiveSlug) ||

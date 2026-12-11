@@ -5,6 +5,7 @@ import { Boxes, Search } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { fetchWarehouseBins, fetchWarehouses } from '../api/warehouses';
 import { formatQty } from '../utils/formatters';
+import { useLiveSync } from '../hooks/useLiveSync';
 
 export default function WarehousesPage() {
   const { t } = useTranslation();
@@ -16,12 +17,15 @@ export default function WarehousesPage() {
   const [filterText, setFilterText] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [syncTick, setSyncTick] = useState(0);
+
+  useLiveSync(() => setSyncTick((n) => n + 1));
 
   useEffect(() => {
     fetchWarehouses({ includeGroups: true })
       .then((list) => setWarehouses(list))
       .catch((err) => setError(err?.message || t('common.loadError')));
-  }, [t]);
+  }, [syncTick, t]);
 
   useEffect(() => {
     setLoading(true);
@@ -29,7 +33,7 @@ export default function WarehousesPage() {
       .then((list) => setBins(list))
       .catch((err) => setError(err?.message || t('common.loadError')))
       .finally(() => setLoading(false));
-  }, [selectedWarehouse, t]);
+  }, [selectedWarehouse, syncTick, t]);
 
   const filteredBins = bins.filter((b) => {
     if (!filterText.trim()) return true;

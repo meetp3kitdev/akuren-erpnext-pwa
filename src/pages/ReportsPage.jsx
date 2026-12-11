@@ -8,6 +8,7 @@ import { listDocs } from '../api/doctype';
 import { listAvailableReports } from '../api/reports';
 import { formatCurrency, formatQty } from '../utils/formatters';
 import { useAuth } from '../hooks/useAuth';
+import { useLiveSync } from '../hooks/useLiveSync';
 
 const REPORT_TABS = [
   { id: 'balance', labelKey: 'reports.stockBalance' },
@@ -35,12 +36,15 @@ export default function ReportsPage() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [syncTick, setSyncTick] = useState(0);
+
+  useLiveSync(() => setSyncTick((n) => n + 1));
 
   useEffect(() => {
     fetchWarehouses({ includeGroups: false })
       .then((list) => setWarehouses(list))
       .catch(() => {});
-  }, []);
+  }, [syncTick]);
 
   useEffect(() => {
     let active = true;
@@ -90,7 +94,7 @@ export default function ReportsPage() {
     return () => {
       active = false;
     };
-  }, [tab, warehouse, t]);
+  }, [tab, warehouse, syncTick, t]);
 
   const currency = company?.default_currency || 'INR';
 

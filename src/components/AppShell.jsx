@@ -66,6 +66,7 @@ import {
 import { useAuth } from '../hooks/useAuth';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useUserPreferences } from '../hooks/useUserPreferences';
+import { triggerLiveSync } from '../hooks/useLiveSync';
 import { ERP_MODULES } from '../config/erpModules';
 import { fetchNotifications, fetchWorkspaces } from '../api/workspace';
 import { translateErpLabel } from '../utils/erpLabels';
@@ -154,6 +155,25 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
   useEffect(() => {
     fetchWorkspaces().then(setLiveWorkspaces).catch(() => {});
     fetchNotifications(12).then(setNotifications).catch(() => {});
+
+    let lastSyncAt = 0;
+    const runSync = () => {
+      const now = Date.now();
+      if (now - lastSyncAt < 2000) return;
+      lastSyncAt = now;
+      fetchWorkspaces(true).then(setLiveWorkspaces).catch(() => {});
+      fetchNotifications(12).then(setNotifications).catch(() => {});
+      triggerLiveSync();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') runSync();
+    };
+    window.addEventListener('focus', runSync);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('focus', runSync);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, []);
 
   useEffect(() => {

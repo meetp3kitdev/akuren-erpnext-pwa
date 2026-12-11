@@ -11,6 +11,7 @@ import {
   lookupItemByBarcode,
 } from '../api/items';
 import { resolveFileUrl } from '../api/client';
+import { useLiveSync } from '../hooks/useLiveSync';
 
 const PAGE_SIZES = [50, 100, 500, 2500];
 
@@ -28,11 +29,14 @@ export default function PartsPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [syncTick, setSyncTick] = useState(0);
+
+  useLiveSync(() => setSyncTick((n) => n + 1));
 
   useEffect(() => {
     fetchItemGroups().then(setGroups).catch(() => setGroups([]));
     fetchTotalItemCount().then(setTotalCount).catch(() => {});
-  }, []);
+  }, [syncTick]);
 
   useEffect(() => {
     let active = true;
@@ -57,7 +61,7 @@ export default function PartsPage() {
       active = false;
       clearTimeout(timer);
     };
-  }, [search, selectedGroup, pageSize, t]);
+  }, [search, selectedGroup, pageSize, syncTick, t]);
 
   const handleLoadMore = async () => {
     setLoadingMore(true);

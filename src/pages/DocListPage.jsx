@@ -7,6 +7,7 @@ import { docStatusBadge } from '../utils/formatters';
 import { translateErpLabel } from '../utils/erpLabels';
 import { useTranslation } from 'react-i18next';
 import { useUserPreferences } from '../hooks/useUserPreferences';
+import { useLiveSync } from '../hooks/useLiveSync';
 
 const PAGE_SIZES = [20, 100, 500, 2500];
 
@@ -82,6 +83,8 @@ export default function DocListPage() {
     const timer = setTimeout(loadList, 180);
     return () => clearTimeout(timer);
   }, [loadList]);
+
+  useLiveSync(loadList);
 
   const handleLoadMore = async () => {
     setLoadingMore(true);
