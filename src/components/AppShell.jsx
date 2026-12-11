@@ -81,6 +81,36 @@ const LANGUAGES = [
   { code: 'hi', label: 'हिं' },
 ];
 
+const ACTIVE_MODULE_KEY = 'akuren_active_module_id';
+
+function itemMatchesPath(item, pathname, fullUrl) {
+  if (!item?.route) return false;
+  const route = decodeURIComponent(item.route);
+  if (fullUrl === route || pathname === route) return true;
+  if (route === '/parts' && (pathname === '/parts' || pathname.startsWith('/parts/'))) return true;
+  if (
+    item.doctype &&
+    (pathname === `/doctype/${item.doctype}` || pathname.startsWith(`/doctype/${item.doctype}/`))
+  ) {
+    return true;
+  }
+  if (item.doctype && pathname === `/settings/${item.doctype}`) return true;
+  return false;
+}
+
+function moduleContainsPath(mod, pathname, fullUrl) {
+  if (!mod) return false;
+  const allItems = [
+    ...(mod.topLinks || []),
+    ...(mod.groups || []).flatMap((g) => g.items || []),
+    ...(mod.bottomLinks || []),
+  ];
+  if (allItems.some((item) => itemMatchesPath(item, pathname, fullUrl))) return true;
+  if (mod.id === 'stock' && (pathname.startsWith('/stock') || pathname.startsWith('/warehouses'))) return true;
+  if (mod.id === 'accounts' && pathname.startsWith('/reports')) return true;
+  return false;
+}
+
 const ICON_MAP = {
   SlidersHorizontal,
   Calculator,
@@ -193,10 +223,13 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
   }, []);
 
   const currentUrl = decodeURIComponent(location.pathname + location.search);
+  const currentPathname = decodeURIComponent(location.pathname);
 
   const detectedModuleId = useMemo(() => {
-    if (activeModule) return activeModule;
-    const p = decodeURIComponent(location.pathname);
+    if (activeModule && ERP_MODULES.some((m) => m.id === activeModule)) {
+      return activeModule;
+    }
+    const p = currentPathname;
     if (p.startsWith('/desk/selling')) return 'selling';
     if (p.startsWith('/desk/setup')) return 'setup';
     if (p.startsWith('/desk/accounting') || p.startsWith('/desk/accounts')) return 'accounts';
@@ -207,47 +240,45 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
     if (p.startsWith('/desk/assets')) return 'assets';
     if (p.startsWith('/desk/quality')) return 'quality';
     if (p.startsWith('/module/')) return p.split('/module/')[1];
+
+    // Keep the currently selected module sidebar active for shared routes (e.g. Selling -> Items -> Item)
+    const storedId = sessionStorage.getItem(ACTIVE_MODULE_KEY);
+    if (storedId) {
+      const storedMod = ERP_MODULES.find((m) => m.id === storedId);
+      if (storedMod && (p === '/' || moduleContainsPath(storedMod, p, currentUrl))) {
+        return storedMod.id;
+      }
+    }
+
     if (p.startsWith('/reports') || p.startsWith('/desk/query-report')) return 'accounts';
     if (p.startsWith('/parts') || p.startsWith('/stock') || p.startsWith('/warehouses')) return 'stock';
 
-    for (const mod of ERP_MODULES) {
-      const allModItems = [
-        ...(mod.topLinks || []),
-        ...(mod.groups || []).flatMap((g) => g.items),
-        ...(mod.bottomLinks || []),
-      ];
-      if (
-        allModItems.some(
-          (i) =>
-            decodeURIComponent(i.route) === p ||
-            (i.doctype && p.startsWith(`/doctype/${i.doctype}`)) ||
-            (i.doctype && p.startsWith(`/settings/${i.doctype}`))
-        )
-      ) {
-        return mod.id;
-      }
-    }
-    return 'selling';
-  }, [activeModule, location.pathname]);
+    const matchedMod = ERP_MODULES.find((mod) => moduleContainsPath(mod, p, currentUrl));
+    return matchedMod?.id || 'selling';
+  }, [activeModule, currentPathname, currentUrl]);
 
   const currentModuleObj = useMemo(
     () => ERP_MODULES.find((m) => m.id === detectedModuleId) || ERP_MODULES[0],
     [detectedModuleId]
   );
 
+  useEffect(() => {
+    if (currentModuleObj?.id) {
+      sessionStorage.setItem(ACTIVE_MODULE_KEY, currentModuleObj.id);
+    }
+  }, [currentModuleObj]);
+
   // Initialize accordion state whenever module changes, auto-opening the group containing the active route
   useEffect(() => {
     const next = {};
     (currentModuleObj.groups || []).forEach((grp) => {
-      const containsActive = grp.items.some(
-        (item) =>
-          decodeURIComponent(item.route) === decodeURIComponent(location.pathname + location.search) ||
-          decodeURIComponent(item.route) === decodeURIComponent(location.pathname)
+      const containsActive = grp.items.some((item) =>
+        itemMatchesPath(item, currentPathname, currentUrl)
       );
       next[`${currentModuleObj.id}:${grp.title}`] = containsActive || Boolean(grp.defaultOpen);
     });
     setOpenGroups((prev) => ({ ...next, ...prev }));
-  }, [currentModuleObj, location.pathname, location.search]);
+  }, [currentModuleObj, currentPathname, currentUrl]);
 
   const toggleGroup = (modId, grpTitle) => {
     const key = `${modId}:${grpTitle}`;
@@ -271,7 +302,10 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
     return location.pathname.startsWith(path);
   };
 
-  const navigateAndClose = (route) => {
+  const navigateAndClose = (route, explicitModuleId = currentModuleObj.id) => {
+    if (explicitModuleId) {
+      sessionStorage.setItem(ACTIVE_MODULE_KEY, explicitModuleId);
+    }
     setDrawerOpen(false);
     setWsMenuOpen(false);
     setUserMenuOpen(false);
@@ -284,9 +318,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
 
   const renderSidebarLink = (item, nested = false) => {
     if (hiddenRoutes.has(item.route)) return null;
-    const active =
-      currentUrl === decodeURIComponent(item.route) ||
-      decodeURIComponent(location.pathname) === decodeURIComponent(item.route);
+    const active = itemMatchesPath(item, currentPathname, currentUrl);
     const Icon = item.icon ? ICON_MAP[item.icon] : null;
     return (
       <button
@@ -365,7 +397,10 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
                 type="button"
                 className={`rail-item ${active ? 'active' : ''}`}
                 title={translateErpLabel(mod.label, i18n.language)}
-                onClick={() => navigate(mod.route)}
+                onClick={() => {
+                  sessionStorage.setItem(ACTIVE_MODULE_KEY, mod.id);
+                  navigate(mod.route);
+                }}
               >
                 <Icon size={18} />
               </button>
@@ -537,7 +572,10 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
                 key={m.id}
                 type="button"
                 className={`chip ${detectedModuleId === m.id ? 'active' : ''}`}
-                onClick={() => navigate(m.route)}
+                onClick={() => {
+                  sessionStorage.setItem(ACTIVE_MODULE_KEY, m.id);
+                  navigate(m.route);
+                }}
               >
                 {translateErpLabel(m.label, i18n.language)}
               </button>
