@@ -5,14 +5,22 @@ import { useAuth } from '../hooks/useAuth';
 import GlobalSearchModal from '../components/GlobalSearchModal';
 import MySettingsModal from '../components/MySettingsModal';
 import { AkurenLogoMark } from '../components/AkurenLoader';
+import { getPermittedModules, getUserAbbr } from '../api/permissions';
+import { ERP_MODULES } from '../config/erpModules';
 
 export default function AllAppsPage() {
-  const { user } = useAuth();
+  const { user, permissions } = useAuth();
   const navigate = useNavigate();
   const [searchOpen, setSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  const initialChar = (user?.full_name || user?.name || 'A')[0].toUpperCase();
+  const initialChar = getUserAbbr(user, permissions);
+  const permittedMods = getPermittedModules(ERP_MODULES, permissions);
+  const defaultErpRoute = permittedMods[0]?.route || '/';
+  const canViewBuild =
+    !permissions?.loaded ||
+    permissions.isAdmin ||
+    (permissions.allowModules || []).includes('Build');
 
   return (
     <div className="app-shell" style={{ minHeight: '100dvh', background: 'var(--bg-card)' }}>
@@ -65,7 +73,7 @@ export default function AllAppsPage() {
       >
         <button
           type="button"
-          onClick={() => navigate('/desk/setup/home')}
+          onClick={() => navigate(defaultErpRoute)}
           style={{
             background: 'none',
             border: 'none',
@@ -94,36 +102,38 @@ export default function AllAppsPage() {
           <strong style={{ fontSize: 14 }}>Akuren ERP</strong>
         </button>
 
-        <button
-          type="button"
-          onClick={() => navigate('/desk/build')}
-          style={{
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: 10,
-          }}
-        >
-          <div
+        {canViewBuild && (
+          <button
+            type="button"
+            onClick={() => navigate('/desk/build')}
             style={{
-              width: 72,
-              height: 72,
-              borderRadius: 18,
-              background: '#6B7280',
-              color: '#FFFFFF',
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
               display: 'flex',
+              flexDirection: 'column',
               alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: 'var(--shadow-card)',
+              gap: 10,
             }}
           >
-            <Box size={34} />
-          </div>
-          <strong style={{ fontSize: 14 }}>Framework</strong>
-        </button>
+            <div
+              style={{
+                width: 72,
+                height: 72,
+                borderRadius: 18,
+                background: '#6B7280',
+                color: '#FFFFFF',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: 'var(--shadow-card)',
+              }}
+            >
+              <Box size={34} />
+            </div>
+            <strong style={{ fontSize: 14 }}>Framework</strong>
+          </button>
+        )}
       </div>
 
       <GlobalSearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} />

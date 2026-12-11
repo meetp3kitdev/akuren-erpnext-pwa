@@ -180,6 +180,15 @@ const ERP_TERM_TRANSLATIONS = {
   'Quality Action': { gu: 'ક્વોલિટી એક્શન', hi: 'गुणवत्ता कार्रवाई' },
   'Quality Goal': { gu: 'ક્વોલિટી ગોલ', hi: 'गुणवत्ता लक्ष्य' },
   'Quality Feedback': { gu: 'ક્વોલિટી ફીડબેક', hi: 'गुणवत्ता प्रतिक्रिया' },
+  'User Permission': { gu: 'યુઝર પરમિશન', hi: 'उपयोगकर्ता अनुमति' },
+  'Role Profile': { gu: 'રોલ પ્રોફાઇલ', hi: 'रोल प्रोफाइल' },
+  'Module Profile': { gu: 'મોડ્યુલ પ્રોફાઇલ', hi: 'मॉड्यूल प्रोफाइल' },
+  'Custom DocPerm': { gu: 'કસ્ટમ પરમિશન્સ', hi: 'कस्टम अनुमतियाँ' },
+  'Inventory Dimension': { gu: 'ઇન્વેન્ટરી ડાયમેન્શન', hi: 'इन्वेंटरी आयाम' },
+  'Pick List': { gu: 'પિક લિસ્ટ', hi: 'पिक लिस्ट' },
+  'Packing Slip': { gu: 'પેકિંગ સ્લિપ', hi: 'पैकिंग स्लिप' },
+  'Serial No': { gu: 'સીરિયલ નંબર', hi: 'सीरियल नंबर' },
+  'Serial and Batch Bundle': { gu: 'સીરિયલ અને બેચ બંડલ', hi: 'सीरियल और बैच बंडल' },
 };
 
 export function translateErpLabel(label, lang) {

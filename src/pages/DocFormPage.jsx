@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Camera, Check, Image as ImageIcon, MessageSquare, Plus, Printer, Save, Search, Send, Trash2, XCircle } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import AkurenLoader from '../components/AkurenLoader';
@@ -49,6 +49,7 @@ export default function DocFormPage({ isSingleMode = false }) {
   const { company } = useAuth();
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const [meta, setMeta] = useState(null);
   const [childMetas, setChildMetas] = useState({});
@@ -90,6 +91,9 @@ export default function DocFormPage({ isSingleMode = false }) {
           if (f.fieldname === 'company' && company?.name && !initial.company) {
             initial.company = company.name;
           }
+        });
+        searchParams.forEach((val, key) => {
+          if (key && val) initial[key] = val;
         });
         setDoc(initial);
         setAttachments([]);

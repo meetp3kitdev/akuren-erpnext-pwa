@@ -21,6 +21,7 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useTheme } from '../hooks/useTheme';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import { translateErpLabel } from '../utils/erpLabels';
+import { canReadDocType, getUserAbbr } from '../api/permissions';
 
 const LANGUAGES = [
   { code: 'en', label: 'English' },
@@ -40,13 +41,17 @@ const SINGLE_SETTINGS = [
 
 export default function MoreSettingsPage() {
   const { t, i18n } = useTranslation();
-  const { user, company, signOut } = useAuth();
+  const { user, company, permissions, signOut } = useAuth();
   const isOnline = useOnlineStatus();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
   const [installModalOpen, setInstallModalOpen] = useState(false);
   const { canNativeInstall, triggerNativeInstall } = usePwaInstall();
+
+  const visibleSettings = SINGLE_SETTINGS.filter((dt) => canReadDocType(permissions, dt));
+  const displayRoles = (permissions?.roles || []).filter((r) => !['All', 'Guest'].includes(r));
+  const abbr = getUserAbbr(user, permissions);
 
   const handleSignOut = async () => {
     await signOut();
@@ -73,11 +78,14 @@ export default function MoreSettingsPage() {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
+                fontWeight: 700,
+                fontSize: 16,
+                flexShrink: 0,
               }}
             >
-              <UserIcon size={22} />
+              {abbr || <UserIcon size={22} />}
             </div>
-            <div>
+            <div style={{ minWidth: 0, flex: 1 }}>
               <strong style={{ fontSize: 16 }}>{user?.full_name || user?.name}</strong>
               <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{user?.email}</div>
               {company?.company_name && (
@@ -85,30 +93,44 @@ export default function MoreSettingsPage() {
                   {company.company_name}
                 </div>
               )}
+              {displayRoles.length > 0 && (
+                <div className="chip-row" style={{ marginTop: 8 }}>
+                  {displayRoles.slice(0, 6).map((role) => (
+                    <span key={role} className="badge badge-neutral">
+                      {role}
+                    </span>
+                  ))}
+                  {displayRoles.length > 6 && (
+                    <span className="badge badge-neutral">+{displayRoles.length - 6}</span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>
 
         {/* ERPNext Single Settings */}
-        <div className="erp-card stack-sm">
-          <div className="section-header">
-            <h2 className="section-title">{translateErpLabel('Setup', i18n.language)}</h2>
+        {visibleSettings.length > 0 && (
+          <div className="erp-card stack-sm">
+            <div className="section-header">
+              <h2 className="section-title">{translateErpLabel('Setup', i18n.language)}</h2>
+            </div>
+            <div className="grid-auto">
+              {visibleSettings.map((dt) => (
+                <button
+                  key={dt}
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  style={{ justifyContent: 'flex-start' }}
+                  onClick={() => navigate(`/settings/${encodeURIComponent(dt)}`)}
+                >
+                  <Settings size={15} color="var(--akuren-maroon)" />
+                  <span>{translateErpLabel(dt, i18n.language)}</span>
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="grid-auto">
-            {SINGLE_SETTINGS.map((dt) => (
-              <button
-                key={dt}
-                type="button"
-                className="btn btn-outline btn-sm"
-                style={{ justifyContent: 'flex-start' }}
-                onClick={() => navigate(`/settings/${encodeURIComponent(dt)}`)}
-              >
-                <Settings size={15} color="var(--akuren-maroon)" />
-                <span>{translateErpLabel(dt, i18n.language)}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        )}
 
         {/* Quick Links & PWA */}
         <div className="erp-card stack-sm">

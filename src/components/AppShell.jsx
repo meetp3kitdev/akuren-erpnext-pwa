@@ -71,6 +71,12 @@ import { useUserPreferences } from '../hooks/useUserPreferences';
 import { triggerLiveSync } from '../hooks/useLiveSync';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import { ERP_MODULES } from '../config/erpModules';
+import {
+  canReadDocType,
+  getPermittedModules,
+  getUserAbbr,
+  resolveModuleWithPermissions,
+} from '../api/permissions';
 import { fetchNotifications, fetchWorkspaces } from '../api/workspace';
 import { translateErpLabel } from '../utils/erpLabels';
 import GlobalSearchModal from './GlobalSearchModal';
@@ -165,7 +171,7 @@ const ICON_MAP = {
 
 export default function AppShell({ title, subtitle, showBack = false, activeModule, children }) {
   const { t, i18n } = useTranslation();
-  const { user, company, signOut } = useAuth();
+  const { user, company, permissions, signOut, refreshPermissions } = useAuth();
   const isOnline = useOnlineStatus();
   const { prefs, setAllPrefs } = useUserPreferences();
   const navigate = useNavigate();
@@ -207,6 +213,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
       lastSyncAt = now;
       fetchWorkspaces(true).then(setLiveWorkspaces).catch(() => {});
       fetchNotifications(12).then(setNotifications).catch(() => {});
+      refreshPermissions().catch(() => {});
       triggerLiveSync();
     };
     const onVisibility = () => {
@@ -218,7 +225,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
       window.removeEventListener('focus', runSync);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, []);
+  }, [refreshPermissions]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -239,41 +246,67 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
   const currentUrl = decodeURIComponent(location.pathname + location.search);
   const currentPathname = decodeURIComponent(location.pathname);
 
+  const permittedModules = useMemo(
+    () => getPermittedModules(ERP_MODULES, permissions),
+    [permissions]
+  );
+
   const detectedModuleId = useMemo(() => {
-    if (activeModule && ERP_MODULES.some((m) => m.id === activeModule)) {
+    const allowedList = permittedModules.length > 0 ? permittedModules : [];
+    const fallbackId = allowedList[0]?.id || 'home';
+
+    if (activeModule && allowedList.some((m) => m.id === activeModule)) {
       return activeModule;
     }
     const p = currentPathname;
-    if (p.startsWith('/desk/selling')) return 'selling';
-    if (p.startsWith('/desk/setup')) return 'setup';
-    if (p.startsWith('/desk/accounting') || p.startsWith('/desk/accounts')) return 'accounts';
-    if (p.startsWith('/desk/buying')) return 'buying';
-    if (p.startsWith('/desk/stock')) return 'stock';
-    if (p.startsWith('/desk/manufacturing')) return 'manufacturing';
-    if (p.startsWith('/desk/projects')) return 'projects';
-    if (p.startsWith('/desk/assets')) return 'assets';
-    if (p.startsWith('/desk/quality')) return 'quality';
-    if (p.startsWith('/module/')) return p.split('/module/')[1];
+    const isAllowed = (id) => allowedList.some((m) => m.id === id);
+    if (p.startsWith('/desk/selling') && isAllowed('selling')) return 'selling';
+    if (p.startsWith('/desk/setup') && isAllowed('setup')) return 'setup';
+    if ((p.startsWith('/desk/accounting') || p.startsWith('/desk/accounts')) && isAllowed('accounts')) return 'accounts';
+    if (p.startsWith('/desk/buying') && isAllowed('buying')) return 'buying';
+    if (p.startsWith('/desk/stock') && isAllowed('stock')) return 'stock';
+    if (p.startsWith('/desk/manufacturing') && isAllowed('manufacturing')) return 'manufacturing';
+    if (p.startsWith('/desk/projects') && isAllowed('projects')) return 'projects';
+    if (p.startsWith('/desk/assets') && isAllowed('assets')) return 'assets';
+    if (p.startsWith('/desk/quality') && isAllowed('quality')) return 'quality';
+    if (p.startsWith('/module/')) {
+      const targetId = p.split('/module/')[1];
+      if (isAllowed(targetId)) return targetId;
+    }
 
-    // Keep the currently selected module sidebar active for shared routes (e.g. Selling -> Items -> Item)
+    // Keep the currently selected module sidebar active for shared routes
     const storedId = sessionStorage.getItem(ACTIVE_MODULE_KEY);
     if (storedId) {
-      const storedMod = ERP_MODULES.find((m) => m.id === storedId);
+      const storedMod = allowedList.find((m) => m.id === storedId);
       if (storedMod && (p === '/' || moduleContainsPath(storedMod, p, currentUrl))) {
         return storedMod.id;
       }
     }
 
-    if (p.startsWith('/reports') || p.startsWith('/desk/query-report')) return 'accounts';
-    if (p.startsWith('/parts') || p.startsWith('/stock') || p.startsWith('/warehouses')) return 'stock';
+    if ((p.startsWith('/reports') || p.startsWith('/desk/query-report')) && isAllowed('accounts')) return 'accounts';
+    if ((p.startsWith('/parts') || p.startsWith('/stock') || p.startsWith('/warehouses')) && isAllowed('stock')) return 'stock';
 
-    const matchedMod = ERP_MODULES.find((mod) => moduleContainsPath(mod, p, currentUrl));
-    return matchedMod?.id || 'selling';
-  }, [activeModule, currentPathname, currentUrl]);
+    const matchedMod = allowedList.find((mod) => moduleContainsPath(mod, p, currentUrl));
+    return matchedMod?.id || fallbackId;
+  }, [activeModule, currentPathname, currentUrl, permittedModules]);
+
+  const rawCurrentModuleObj = useMemo(
+    () =>
+      permittedModules.find((m) => m.id === detectedModuleId) ||
+      permittedModules[0] || {
+        id: 'home',
+        label: 'Home',
+        route: '/',
+        topLinks: [{ label: 'Home', route: '/', icon: 'Home' }],
+        groups: [],
+        bottomLinks: [],
+      },
+    [detectedModuleId, permittedModules]
+  );
 
   const currentModuleObj = useMemo(
-    () => ERP_MODULES.find((m) => m.id === detectedModuleId) || ERP_MODULES[0],
-    [detectedModuleId]
+    () => resolveModuleWithPermissions(rawCurrentModuleObj, permissions) || rawCurrentModuleObj,
+    [rawCurrentModuleObj, permissions]
   );
 
   useEffect(() => {
@@ -327,8 +360,8 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
   };
 
   const unreadCount = notifications.filter((n) => !n.read).length;
-  const initialChar = (user?.full_name || user?.name || 'A')[0].toUpperCase();
-  const dockModules = ERP_MODULES.filter((m) => (prefs.dockModules || []).includes(m.id));
+  const initialChar = getUserAbbr(user, permissions);
+  const dockModules = permittedModules.filter((m) => (prefs.dockModules || []).includes(m.id));
 
   const renderSidebarLink = (item, nested = false) => {
     if (hiddenRoutes.has(item.route)) return null;
@@ -405,6 +438,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
                 type="button"
                 className={`rail-item ${active ? 'active' : ''}`}
                 title={translateErpLabel(mod.label, i18n.language)}
+                data-tooltip={translateErpLabel(mod.label, i18n.language)}
                 onClick={() => {
                   sessionStorage.setItem(ACTIVE_MODULE_KEY, mod.id);
                   navigate(mod.route);
@@ -423,6 +457,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
             className="avatar-circle"
             onClick={() => setUserMenuOpen((v) => !v)}
             title={user?.full_name || user?.name || 'Account'}
+            data-tooltip={user?.full_name || user?.name || 'Account'}
           >
             {initialChar}
           </button>
@@ -586,7 +621,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
         {/* Mobile Quick Module Switcher */}
         <div className="mobile-only" style={{ padding: '8px 10px 4px', borderBottom: '1px solid var(--border-color)' }}>
           <div className="chip-row">
-            {ERP_MODULES.map((m) => (
+            {permittedModules.map((m) => (
               <button
                 key={m.id}
                 type="button"
@@ -842,34 +877,40 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
           <span>{t('nav.home')}</span>
         </button>
 
-        <button
-          type="button"
-          className={`bottom-nav-item ${isActiveNav('/parts') ? 'active' : ''}`}
-          onClick={() => navigate('/parts')}
-        >
-          <Package size={19} />
-          <span>{t('nav.parts')}</span>
-        </button>
+        {canReadDocType(permissions, 'Item') && (
+          <button
+            type="button"
+            className={`bottom-nav-item ${isActiveNav('/parts') ? 'active' : ''}`}
+            onClick={() => navigate('/parts')}
+          >
+            <Package size={19} />
+            <span>{t('nav.parts')}</span>
+          </button>
+        )}
 
-        <button
-          type="button"
-          className={`bottom-nav-item ${isActiveNav('/scan') ? 'active' : ''}`}
-          onClick={() => navigate('/scan')}
-        >
-          <span className="scan-fab-pill">
-            <QrCode size={17} />
-          </span>
-          <span>{t('nav.scan')}</span>
-        </button>
+        {canReadDocType(permissions, 'Item') && (
+          <button
+            type="button"
+            className={`bottom-nav-item ${isActiveNav('/scan') ? 'active' : ''}`}
+            onClick={() => navigate('/scan')}
+          >
+            <span className="scan-fab-pill">
+              <QrCode size={17} />
+            </span>
+            <span>{t('nav.scan')}</span>
+          </button>
+        )}
 
-        <button
-          type="button"
-          className={`bottom-nav-item ${isActiveNav('/stock') ? 'active' : ''}`}
-          onClick={() => navigate('/stock')}
-        >
-          <ArrowLeftRight size={19} />
-          <span>{t('nav.stock')}</span>
-        </button>
+        {canReadDocType(permissions, 'Stock Entry') && (
+          <button
+            type="button"
+            className={`bottom-nav-item ${isActiveNav('/stock') ? 'active' : ''}`}
+            onClick={() => navigate('/stock')}
+          >
+            <ArrowLeftRight size={19} />
+            <span>{t('nav.stock')}</span>
+          </button>
+        )}
 
         <button
           type="button"
@@ -910,7 +951,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
               </button>
             </div>
             <div className="stack-sm">
-              {ERP_MODULES.map((m) => {
+              {permittedModules.map((m) => {
                 const enabled = (prefs.dockModules || []).includes(m.id);
                 return (
                   <label key={m.id} className="child-row-card row-between" style={{ cursor: 'pointer' }}>

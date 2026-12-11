@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import AkurenLoader from '../components/AkurenLoader';
@@ -18,6 +18,7 @@ export default function DocListPage() {
   const { t, i18n } = useTranslation();
   const { prefs, updateSection } = useUserPreferences();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [meta, setMeta] = useState(null);
   const [fields, setFields] = useState(['name', 'modified']);
@@ -33,15 +34,21 @@ export default function DocListPage() {
   const pageSize = prefs.lists.pageSize || 20;
   const dtLabel = translateErpLabel(doctype, i18n.language);
 
+  const queryFilters = [];
+  searchParams.forEach((val, key) => {
+    if (key && val) queryFilters.push([key, '=', val]);
+  });
+
   const buildFilters = useCallback(
     (dtMeta) => {
-      const filters = [];
+      const filters = [...queryFilters];
       if (dtMeta?.is_submittable && docstatusFilter !== 'ALL') {
         filters.push(['docstatus', '=', Number(docstatusFilter)]);
       }
       return filters;
     },
-    [docstatusFilter]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [docstatusFilter, searchParams.toString()]
   );
 
   const loadList = useCallback(async () => {
@@ -169,7 +176,10 @@ export default function DocListPage() {
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
-                onClick={() => navigate(`/doctype/${encodeURIComponent(doctype)}/new`)}
+                onClick={() => {
+                  const qs = searchParams.toString();
+                  navigate(`/doctype/${encodeURIComponent(doctype)}/new${qs ? `?${qs}` : ''}`);
+                }}
               >
                 <Plus size={16} />
                 <span>
@@ -178,6 +188,25 @@ export default function DocListPage() {
               </button>
             </div>
           </div>
+
+          {queryFilters.length > 0 && (
+            <div className="chip-row" style={{ marginBottom: 10 }}>
+              {queryFilters.map(([key, , val]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className="chip active"
+                  onClick={() => {
+                    const next = new URLSearchParams(searchParams);
+                    next.delete(key);
+                    setSearchParams(next);
+                  }}
+                >
+                  {key}: {val} ×
+                </button>
+              ))}
+            </div>
+          )}
 
           <div style={{ display: 'flex', gap: 8, marginBottom: meta?.is_submittable ? 10 : 0 }}>
             <div className="input-with-icon" style={{ flex: 1 }}>

@@ -1,0 +1,2257 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import {
+  Camera,
+  ChevronDown,
+  Copy,
+  Eye,
+  EyeOff,
+  Info,
+  KeyRound,
+  Lock,
+  Mail,
+  MessageSquare,
+  MoreHorizontal,
+  Paperclip,
+  Plus,
+  RefreshCw,
+  Save,
+  Search,
+  Send,
+  Shield,
+  Trash2,
+  UserCheck,
+  X,
+} from 'lucide-react';
+import AppShell from '../components/AppShell';
+import AkurenLoader from '../components/AkurenLoader';
+import LinkPickerModal from '../components/LinkPickerModal';
+import { useAuth } from '../hooks/useAuth';
+import { useTranslation } from 'react-i18next';
+import {
+  addUserComment,
+  changeUserPassword,
+  checkUserEmailAccount,
+  generateUserApiKeys,
+  getAllSystemModules,
+  getAllSystemRoles,
+  getAllTimezones,
+  getInstalledApps,
+  getModuleProfileBlockedModules,
+  getRolePermInfo,
+  getRolesForRoleProfiles,
+  getUserConnectionsCount,
+  impersonateUser,
+  loadUserFullDoc,
+  resetUserPassword,
+  saveUserDoc,
+} from '../api/users';
+import { deleteDoc, deleteDocAttachment, getDocAttachments, uploadDocFile } from '../api/doctype';
+import { buildApiUrl, resolveFileUrl } from '../api/client';
+import { canEditUsers, getUserAbbr } from '../api/permissions';
+import { compressImageFile } from '../utils/image';
+
+const TABS = [
+  { id: 'details', label: 'User Details' },
+  { id: 'roles', label: 'Roles & Permissions' },
+  { id: 'more', label: 'More Information' },
+  { id: 'settings', label: 'Settings' },
+  { id: 'connections', label: 'Connections' },
+];
+
+const CONNECTION_GROUPS = [
+  {
+    group: 'Profile',
+    items: [{ doctype: 'Contact', fieldname: 'user', allowNew: true }],
+  },
+  {
+    group: 'Logs',
+    items: [
+      { doctype: 'Access Log', fieldname: 'user', allowNew: false },
+      { doctype: 'Activity Log', fieldname: 'user', allowNew: false },
+      { doctype: 'Route History', fieldname: 'user', allowNew: false },
+    ],
+  },
+  {
+    group: 'Settings',
+    items: [
+      { doctype: 'User Permission', fieldname: 'user', allowNew: true },
+      { doctype: 'Document Follow', fieldname: 'user', allowNew: false },
+    ],
+  },
+  {
+    group: 'Activity',
+    items: [
+      { doctype: 'Communication', fieldname: 'user', allowNew: true },
+      { doctype: 'ToDo', fieldname: 'allocated_to', allowNew: true },
+    ],
+  },
+  {
+    group: 'Integrations',
+    items: [{ doctype: 'Token Cache', fieldname: 'user', allowNew: false }],
+  },
+];
+
+function createNewUserTemplate() {
+  return {
+    doctype: 'User',
+    enabled: 1,
+    email: '',
+    first_name: '',
+    middle_name: '',
+    last_name: '',
+    username: '',
+    language: 'en',
+    time_zone: 'Asia/Kolkata',
+    send_welcome_email: 1,
+    unsubscribed: 0,
+    user_type: 'System User',
+    role_profiles: [],
+    roles: [],
+    module_profile: '',
+    block_modules: [],
+    desk_theme: 'Light',
+    code_editor_type: 'vscode',
+    dock_mode: 'Pinned',
+    search_bar: 1,
+    notifications: 1,
+    bulk_actions: 1,
+    view_switcher: 1,
+    form_sidebar: 1,
+    form_navigation_buttons: 1,
+    timeline: 1,
+    dashboard: 1,
+    report_split_view: 1,
+    document_follow_frequency: 'Daily',
+    thread_notify: 1,
+    allowed_in_mentions: 1,
+    simultaneous_sessions: 2,
+    new_password: '',
+  };
+}
+
+function stripHtmlTags(raw) {
+  if (!raw) return '';
+  return String(raw).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function formatVersionEntry(ver) {
+  try {
+    const data = typeof ver.data === 'string' ? JSON.parse(ver.data) : ver.data || {};
+    const parts = [];
+    if (Array.isArray(data.changed) && data.changed.length > 0) {
+      const preview = data.changed
+        .slice(0, 2)
+        .map(([field, fromVal, toVal]) => `${field}: ${fromVal ?? 'null'} → ${toVal ?? 'null'}`)
+        .join(', ');
+      parts.push(
+        `${ver.owner || 'User'} changed ${preview}${
+          data.changed.length > 2 ? ` +${data.changed.length - 2} more` : ''
+        }`
+      );
+    }
+    if (Array.isArray(data.added) && data.added.length > 0) {
+      parts.push(`${ver.owner || 'User'} added ${data.added.length} item(s)`);
+    }
+    if (Array.isArray(data.removed) && data.removed.length > 0) {
+      parts.push(`${ver.owner || 'User'} removed ${data.removed.length} item(s)`);
+    }
+    return parts.join(' | ') || `${ver.owner || 'User'} edited this record`;
+  } catch {
+    return `${ver.owner || 'User'} updated this record`;
+  }
+}
+
+export default function UserFormPage() {
+  const { name: rawName } = useParams();
+  const userName = decodeURIComponent(rawName || 'new');
+  const isNew = userName === 'new';
+
+  const { t } = useTranslation();
+  const { user: currentUser, permissions, refreshSession } = useAuth();
+  const navigate = useNavigate();
+
+  const [doc, setDoc] = useState(() => createNewUserTemplate());
+  const [docinfo, setDocinfo] = useState({});
+  const [allRoles, setAllRoles] = useState([]);
+  const [allModules, setAllModules] = useState([]);
+  const [timezones, setTimezones] = useState(['Asia/Kolkata', 'UTC']);
+  const [installedApps, setInstalledApps] = useState(['erpnext', 'frappe']);
+  const [attachments, setAttachments] = useState([]);
+  const [connectionsCount, setConnectionsCount] = useState({});
+
+  const [activeTab, setActiveTab] = useState('details');
+  const [roleSearch, setRoleSearch] = useState('');
+  const [moduleSearch, setModuleSearch] = useState('');
+  const [dirty, setDirty] = useState(false);
+
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [toast, setToast] = useState('');
+
+  // Dropdown menus
+  const [permMenuOpen, setPermMenuOpen] = useState(false);
+  const [pwMenuOpen, setPwMenuOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+
+  // Modals
+  const [linkModal, setLinkModal] = useState({ open: false, doctype: '', field: '', multi: false, label: '' });
+  const [pwModalOpen, setPwModalOpen] = useState(false);
+  const [pwInput, setPwInput] = useState('');
+  const [pwVisible, setPwVisible] = useState(false);
+  const [pwLogoutAll, setPwLogoutAll] = useState(true);
+
+  const [impersonateModalOpen, setImpersonateModalOpen] = useState(false);
+  const [impersonateReason, setImpersonateReason] = useState('');
+
+  const [roleInfoModal, setRoleInfoModal] = useState({ open: false, role: '', loading: false, perms: [] });
+  const [apiKeysModal, setApiKeysModal] = useState({ open: false, apiKey: '', apiSecret: '' });
+
+  // Comments & attachments
+  const [commentText, setCommentText] = useState('');
+  const fileRef = useRef(null);
+  const cameraRef = useRef(null);
+
+  const canManageUsers = canEditUsers(permissions);
+  const isSelf = !isNew && currentUser?.name === doc.name;
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [rolesList, tzList, appsList] = await Promise.all([
+        getAllSystemRoles().catch(() => []),
+        getAllTimezones().catch(() => ['Asia/Kolkata', 'UTC']),
+        getInstalledApps().catch(() => []),
+      ]);
+      setAllRoles(rolesList);
+      if (tzList.length > 0) setTimezones(tzList);
+      if (appsList.length > 0) {
+        setInstalledApps(appsList.map((a) => a.name).filter(Boolean));
+      }
+
+      if (isNew) {
+        const modList = await getAllSystemModules().catch(() => []);
+        setAllModules(modList);
+        setDoc(createNewUserTemplate());
+        setDocinfo({});
+        setAttachments([]);
+        setConnectionsCount({});
+        setDirty(true);
+      } else {
+        const [fullRes, files, connMap] = await Promise.all([
+          loadUserFullDoc(userName),
+          getDocAttachments('User', userName).catch(() => []),
+          getUserConnectionsCount(userName).catch(() => ({})),
+        ]);
+        let modList = fullRes.allModules || [];
+        if (modList.length === 0) {
+          modList = await getAllSystemModules().catch(() => []);
+        }
+        setDoc(fullRes.doc || {});
+        setDocinfo(fullRes.docinfo || {});
+        setAllModules(modList);
+        setAttachments(files);
+        setConnectionsCount(connMap);
+        setDirty(false);
+      }
+    } catch (err) {
+      setError(err?.message || 'Failed to load User record');
+    } finally {
+      setLoading(false);
+    }
+  }, [isNew, userName]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  useEffect(() => {
+    const closeMenus = () => {
+      setPermMenuOpen(false);
+      setPwMenuOpen(false);
+      setMoreMenuOpen(false);
+    };
+    window.addEventListener('click', closeMenus);
+    return () => window.removeEventListener('click', closeMenus);
+  }, []);
+
+  const updateField = (fieldname, val) => {
+    setDirty(true);
+    setDoc((prev) => {
+      const next = { ...prev, [fieldname]: val };
+      if (['first_name', 'middle_name', 'last_name'].includes(fieldname)) {
+        next.full_name = [next.first_name, next.middle_name, next.last_name]
+          .filter((x) => String(x || '').trim())
+          .join(' ');
+      }
+      return next;
+    });
+  };
+
+  // Active Role Set & Blocked Modules Set
+  const checkedRolesSet = useMemo(
+    () => new Set((doc.roles || []).map((r) => r.role).filter(Boolean)),
+    [doc.roles]
+  );
+
+  const blockedModulesSet = useMemo(
+    () => new Set((doc.block_modules || []).map((m) => m.module).filter(Boolean)),
+    [doc.block_modules]
+  );
+
+  const activeRoleProfiles = useMemo(
+    () => (doc.role_profiles || []).map((rp) => rp.role_profile).filter(Boolean),
+    [doc.role_profiles]
+  );
+  const rolesLockedByProfile = activeRoleProfiles.length > 0;
+  const modulesLockedByProfile = Boolean(doc.module_profile);
+
+  const setRolesFromArray = (roleNames) => {
+    setDirty(true);
+    setDoc((prev) => ({
+      ...prev,
+      roles: Array.from(new Set(roleNames)).map((role) => ({ doctype: 'Has Role', role })),
+    }));
+  };
+
+  const toggleRole = (roleName) => {
+    if (rolesLockedByProfile) return;
+    const next = new Set(checkedRolesSet);
+    if (next.has(roleName)) next.delete(roleName);
+    else next.add(roleName);
+    setRolesFromArray(Array.from(next));
+  };
+
+  const toggleModuleAllowed = (modName) => {
+    if (modulesLockedByProfile) return;
+    setDirty(true);
+    const nextBlocked = new Set(blockedModulesSet);
+    if (nextBlocked.has(modName)) {
+      nextBlocked.delete(modName); // allow module
+    } else {
+      nextBlocked.add(modName); // block module
+    }
+    setDoc((prev) => ({
+      ...prev,
+      block_modules: Array.from(nextBlocked).map((m) => ({
+        doctype: 'Block Module',
+        module: m,
+      })),
+    }));
+  };
+
+  const allowAllModules = () => {
+    if (modulesLockedByProfile) return;
+    setDirty(true);
+    setDoc((prev) => ({ ...prev, block_modules: [] }));
+  };
+
+  const unselectAllModules = () => {
+    if (modulesLockedByProfile) return;
+    setDirty(true);
+    setDoc((prev) => ({
+      ...prev,
+      block_modules: allModules.map((m) => ({ doctype: 'Block Module', module: m })),
+    }));
+  };
+
+  const handleLinkPicked = async (value) => {
+    const { field, multi } = linkModal;
+    setLinkModal({ open: false, doctype: '', field: '', multi: false, label: '' });
+    if (!value) return;
+
+    if (field === 'role_profiles' && multi) {
+      const current = (doc.role_profiles || []).map((r) => r.role_profile);
+      if (current.includes(value)) return;
+      const updatedProfiles = [...current, value];
+      const profileRows = updatedProfiles.map((rp) => ({
+        doctype: 'User Role Profile',
+        role_profile: rp,
+      }));
+      const profileRoles = await getRolesForRoleProfiles(updatedProfiles);
+      setDirty(true);
+      setDoc((prev) => ({
+        ...prev,
+        role_profiles: profileRows,
+        roles: profileRoles.map((r) => ({ doctype: 'Has Role', role: r })),
+      }));
+      return;
+    }
+
+    if (field === 'module_profile') {
+      updateField('module_profile', value);
+      try {
+        const blocked = await getModuleProfileBlockedModules(value);
+        setDirty(true);
+        setDoc((prev) => ({
+          ...prev,
+          module_profile: value,
+          block_modules: blocked.map((m) => ({ doctype: 'Block Module', module: m })),
+        }));
+      } catch (err) {
+        setError(err?.message || 'Failed to load Module Profile');
+      }
+      return;
+    }
+
+    updateField(field, value);
+  };
+
+  const removeRoleProfile = async (rpName) => {
+    const updatedProfiles = activeRoleProfiles.filter((rp) => rp !== rpName);
+    const profileRows = updatedProfiles.map((rp) => ({
+      doctype: 'User Role Profile',
+      role_profile: rp,
+    }));
+    const profileRoles = updatedProfiles.length
+      ? await getRolesForRoleProfiles(updatedProfiles)
+      : (doc.roles || []).map((r) => r.role);
+    setDirty(true);
+    setDoc((prev) => ({
+      ...prev,
+      role_profiles: profileRows,
+      roles: profileRoles.map((r) => ({ doctype: 'Has Role', role: r })),
+    }));
+  };
+
+  const handleSave = async () => {
+    if (isNew && !String(doc.email || '').trim()) {
+      setError('Email is required to create a new User.');
+      return;
+    }
+    if (!String(doc.first_name || '').trim()) {
+      setError('First Name is required.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    setToast('');
+    try {
+      const payload = { ...doc };
+      if (!payload.new_password) {
+        delete payload.new_password;
+      }
+      const saved = await saveUserDoc(payload, { isNew });
+      setDirty(false);
+      setToast('User saved successfully.');
+      if (isNew && saved?.name) {
+        navigate(`/doctype/User/${encodeURIComponent(saved.name)}`, { replace: true });
+      } else {
+        await loadData();
+        if (isSelf) {
+          await refreshSession({ silent: true });
+        }
+      }
+    } catch (err) {
+      setError(err?.message || 'Failed to save User');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleChangePasswordSubmit = async (e) => {
+    e.preventDefault();
+    if (!pwInput.trim()) {
+      setError('Please enter a new password.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      await changeUserPassword(doc.name, pwInput, pwLogoutAll);
+      setPwModalOpen(false);
+      setPwInput('');
+      setToast('Password changed successfully.');
+      await loadData();
+    } catch (err) {
+      setError(err?.message || 'Failed to change password');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleResetPassword = async () => {
+    setSaving(true);
+    setError('');
+    try {
+      await resetUserPassword(doc.name);
+      setToast('Password reset email instructions processed.');
+    } catch (err) {
+      setError(err?.message || 'Failed to trigger reset password');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCreateUserEmail = async () => {
+    if (!doc.email) {
+      setError('Email is mandatory to create User Email.');
+      return;
+    }
+    try {
+      const existing = await checkUserEmailAccount(doc.email);
+      if (Array.isArray(existing) && existing.length > 0 && existing[0]?.name) {
+        navigate(`/doctype/Email%20Account/${encodeURIComponent(existing[0].name)}`);
+      } else {
+        navigate(`/doctype/Email%20Account/new?email_id=${encodeURIComponent(doc.email)}`);
+      }
+    } catch {
+      navigate(`/doctype/Email%20Account/new?email_id=${encodeURIComponent(doc.email)}`);
+    }
+  };
+
+  const handleImpersonate = async (e) => {
+    e.preventDefault();
+    if (!impersonateReason.trim()) return;
+    setSaving(true);
+    setError('');
+    try {
+      await impersonateUser(doc.name, impersonateReason.trim());
+      setImpersonateModalOpen(false);
+      setImpersonateReason('');
+      await refreshSession();
+      navigate('/');
+    } catch (err) {
+      setError(err?.message || 'Unable to impersonate user');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleGenerateKeys = async () => {
+    if (isNew) return;
+    setSaving(true);
+    setError('');
+    try {
+      const keys = await generateUserApiKeys(doc.name);
+      setApiKeysModal({
+        open: true,
+        apiKey: keys?.api_key || '',
+        apiSecret: keys?.api_secret || '',
+      });
+      await loadData();
+    } catch (err) {
+      setError(err?.message || 'Failed to generate API keys');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const inspectRolePermissions = async (roleName) => {
+    setRoleInfoModal({ open: true, role: roleName, loading: true, perms: [] });
+    try {
+      const perms = await getRolePermInfo(roleName);
+      setRoleInfoModal({ open: true, role: roleName, loading: false, perms });
+    } catch {
+      setRoleInfoModal({ open: true, role: roleName, loading: false, perms: [] });
+    }
+  };
+
+  const handleFileUpload = async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!files.length || isNew) return;
+    setSaving(true);
+    setError('');
+    try {
+      for (const f of files) {
+        const prepared = f.type.startsWith('image/') ? await compressImageFile(f) : f;
+        await uploadDocFile('User', doc.name, prepared, false);
+      }
+      const latest = await getDocAttachments('User', doc.name);
+      setAttachments(latest);
+      setToast(`${files.length} file(s) attached.`);
+    } catch (err) {
+      setError(err?.message || 'Failed to upload attachment');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRemoveAttachment = async (file) => {
+    try {
+      await deleteDocAttachment('User', doc.name, file);
+      setAttachments((prev) =>
+        prev.filter((a) => (a.name ? a.name !== file.name : a.file_url !== file.file_url))
+      );
+    } catch (err) {
+      setError(err?.message || 'Failed to remove attachment');
+    }
+  };
+
+  const handleAddComment = async (e) => {
+    e.preventDefault();
+    if (!commentText.trim() || isNew) return;
+    try {
+      await addUserComment(
+        doc.name,
+        commentText.trim(),
+        currentUser?.email || currentUser?.name,
+        currentUser?.full_name || currentUser?.name
+      );
+      setCommentText('');
+      await loadData();
+    } catch (err) {
+      setError(err?.message || 'Unable to post comment');
+    }
+  };
+
+  const handleDeleteUser = async () => {
+    if (doc.name === 'Administrator' || isNew) return;
+    if (!window.confirm(`Delete User "${doc.full_name || doc.name}"?`)) return;
+    setSaving(true);
+    try {
+      await deleteDoc('User', doc.name);
+      navigate('/doctype/User', { replace: true });
+    } catch (err) {
+      setError(err?.message || 'Failed to delete User');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const filteredRoles = useMemo(() => {
+    const q = roleSearch.trim().toLowerCase();
+    if (!q) return allRoles;
+    return allRoles.filter((r) => r.toLowerCase().includes(q));
+  }, [allRoles, roleSearch]);
+
+  const filteredModules = useMemo(() => {
+    const q = moduleSearch.trim().toLowerCase();
+    if (!q) return allModules;
+    return allModules.filter((m) => m.toLowerCase().includes(q));
+  }, [allModules, moduleSearch]);
+
+  const timelineItems = useMemo(() => {
+    const items = [];
+    (docinfo.comments || []).forEach((c) => {
+      items.push({
+        id: `c-${c.name}`,
+        kind: 'comment',
+        text: `${c.comment_by || c.owner}: ${stripHtmlTags(c.content)}`,
+        date: c.creation,
+      });
+    });
+    (docinfo.versions || []).forEach((v) => {
+      items.push({
+        id: `v-${v.name}`,
+        kind: 'version',
+        text: formatVersionEntry(v),
+        date: v.creation,
+      });
+    });
+    return items.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  }, [docinfo]);
+
+  const displayTitle = isNew ? 'New User' : doc.full_name || doc.name || userName;
+  const userInitials = getUserAbbr(
+    { full_name: doc.full_name || displayTitle, name: doc.name },
+    null
+  );
+
+  return (
+    <AppShell
+      title={`User / ${displayTitle}`}
+      subtitle={doc.email || 'Setup > Users'}
+      showBack
+      activeModule="setup"
+    >
+      <div className="stack-md">
+        {loading ? (
+          <AkurenLoader size="lg" label="Loading User profile..." />
+        ) : (
+          <>
+            {/* Top ERPNext Form Action Bar */}
+            <div className="erp-card erp-card-amber" style={{ padding: '12px 14px' }}>
+              <div className="row-between" style={{ gap: 10, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <strong style={{ fontSize: 16 }}>
+                    User / {displayTitle}
+                  </strong>
+                  {!isNew ? (
+                    Number(doc.enabled) ? (
+                      <span className="badge badge-success">Active</span>
+                    ) : (
+                      <span className="badge badge-danger">Disabled</span>
+                    )
+                  ) : (
+                    <span className="badge badge-warning">Not Saved</span>
+                  )}
+                  {dirty && !isNew && <span className="badge badge-warning">Unsaved Changes</span>}
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  {/* Permissions Dropdown */}
+                  {!isNew && canManageUsers && (
+                    <div style={{ position: 'relative' }} onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => {
+                          setPermMenuOpen((v) => !v);
+                          setPwMenuOpen(false);
+                          setMoreMenuOpen(false);
+                        }}
+                      >
+                        <Shield size={14} />
+                        <span>Permissions</span>
+                        <ChevronDown size={13} />
+                      </button>
+                      {permMenuOpen && (
+                        <div className="popover-menu" style={{ left: 0, right: 'auto', minWidth: 225, zIndex: 45 }}>
+                          <button
+                            type="button"
+                            className="popover-item"
+                            onClick={() => {
+                              setPermMenuOpen(false);
+                              navigate(`/doctype/User%20Permission?user=${encodeURIComponent(doc.name)}`);
+                            }}
+                          >
+                            Set User Permissions
+                          </button>
+                          <button
+                            type="button"
+                            className="popover-item"
+                            onClick={() => {
+                              setPermMenuOpen(false);
+                              navigate(
+                                `/desk/query-report/Permitted%20Documents%20For%20User?user=${encodeURIComponent(
+                                  doc.name
+                                )}&doctype=Item`
+                              );
+                            }}
+                          >
+                            View Permitted Documents
+                          </button>
+                          <button
+                            type="button"
+                            className="popover-item"
+                            onClick={() => {
+                              setPermMenuOpen(false);
+                              navigate(
+                                `/desk/query-report/User%20Doctype%20Permissions?user=${encodeURIComponent(doc.name)}`
+                              );
+                            }}
+                          >
+                            View Doctype Permissions
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Password Dropdown */}
+                  {!isNew && (canManageUsers || isSelf) && (
+                    <div style={{ position: 'relative' }} onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => {
+                          setPwMenuOpen((v) => !v);
+                          setPermMenuOpen(false);
+                          setMoreMenuOpen(false);
+                        }}
+                      >
+                        <KeyRound size={14} />
+                        <span>Password</span>
+                        <ChevronDown size={13} />
+                      </button>
+                      {pwMenuOpen && (
+                        <div className="popover-menu" style={{ left: 0, right: 'auto', minWidth: 185, zIndex: 45 }}>
+                          {Boolean(Number(doc.enabled)) && (
+                            <button
+                              type="button"
+                              className="popover-item"
+                              onClick={() => {
+                                setPwMenuOpen(false);
+                                setPwModalOpen(true);
+                              }}
+                            >
+                              Change Password
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="popover-item"
+                            onClick={() => {
+                              setPwMenuOpen(false);
+                              handleResetPassword();
+                            }}
+                          >
+                            Reset Password
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {!isNew && canManageUsers && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={handleCreateUserEmail}
+                    >
+                      <Mail size={14} />
+                      <span className="desktop-only">Create User Email</span>
+                    </button>
+                  )}
+
+                  {!isNew && canManageUsers && doc.name !== currentUser?.name && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => {
+                        if (doc.restrict_ip) {
+                          setError("There's IP restriction for this user; cannot impersonate.");
+                          return;
+                        }
+                        setImpersonateModalOpen(true);
+                      }}
+                    >
+                      <UserCheck size={14} />
+                      <span>Impersonate</span>
+                    </button>
+                  )}
+
+                  {!isNew && (
+                    <div style={{ position: 'relative' }} onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => {
+                          setMoreMenuOpen((v) => !v);
+                          setPermMenuOpen(false);
+                          setPwMenuOpen(false);
+                        }}
+                        title="More options"
+                      >
+                        <MoreHorizontal size={15} />
+                      </button>
+                      {moreMenuOpen && (
+                        <div className="popover-menu" style={{ right: 0, minWidth: 170, zIndex: 45 }}>
+                          <button
+                            type="button"
+                            className="popover-item"
+                            onClick={() => {
+                              setMoreMenuOpen(false);
+                              loadData();
+                            }}
+                          >
+                            <RefreshCw size={14} />
+                            <span>Reload</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="popover-item"
+                            onClick={() => {
+                              setMoreMenuOpen(false);
+                              navigate('/doctype/User');
+                            }}
+                          >
+                            <span>Users List</span>
+                          </button>
+                          {doc.name !== 'Administrator' && (
+                            <button
+                              type="button"
+                              className="popover-item"
+                              style={{ color: 'var(--status-danger)' }}
+                              onClick={() => {
+                                setMoreMenuOpen(false);
+                                handleDeleteUser();
+                              }}
+                            >
+                              <Trash2 size={14} />
+                              <span>{t('common.delete')}</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={saving}
+                    onClick={handleSave}
+                  >
+                    <Save size={15} />
+                    <span>{saving ? t('common.saving') : t('common.save')}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {error && <div className="banner banner-danger">{error}</div>}
+            {toast && <div className="banner banner-success">{toast}</div>}
+
+            <div className="user-form-shell">
+              {/* Left Main Column: Tabs + Content + Comments/Activity */}
+              <div className="stack-md" style={{ minWidth: 0 }}>
+                {/* Tab Bar */}
+                <div className="erp-card" style={{ padding: '0 14px' }}>
+                  <div className="erp-tabs-bar" role="tablist">
+                    {TABS.filter((tb) => !(isNew && tb.id === 'connections')).map((tb) => (
+                      <button
+                        key={tb.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === tb.id}
+                        className={`erp-tab-btn ${activeTab === tb.id ? 'active' : ''}`}
+                        onClick={() => setActiveTab(tb.id)}
+                      >
+                        {tb.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* TAB 1: User Details */}
+                {activeTab === 'details' && (
+                  <div className="erp-card stack-md">
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontWeight: 600 }}>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(Number(doc.enabled))}
+                        onChange={(e) => updateField('enabled', e.target.checked ? 1 : 0)}
+                        disabled={doc.name === 'Administrator'}
+                        style={{ width: 17, height: 17 }}
+                      />
+                      <span>Enabled</span>
+                    </label>
+
+                    <div>
+                      <div className="user-section-heading">Basic Info</div>
+                      <div className="grid-3">
+                        <div>
+                          <label className="form-label">Email *</label>
+                          <input
+                            type="email"
+                            className="form-input"
+                            value={doc.email || ''}
+                            readOnly={!isNew && doc.name !== 'Administrator'}
+                            onChange={(e) => updateField('email', e.target.value)}
+                            placeholder="user@akurenmhe.com"
+                          />
+                        </div>
+                        <div>
+                          <label className="form-label">Full Name</label>
+                          <input
+                            type="text"
+                            className="form-input"
+                            value={doc.full_name || ''}
+                            readOnly
+                            style={{ background: 'var(--bg-subtle)' }}
+                          />
+                        </div>
+                        <div>
+                          <label className="form-label">Language</label>
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            <input
+                              type="text"
+                              className="form-input"
+                              value={doc.language || ''}
+                              onChange={(e) => updateField('language', e.target.value)}
+                            />
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() =>
+                                setLinkModal({
+                                  open: true,
+                                  doctype: 'Language',
+                                  field: 'language',
+                                  multi: false,
+                                  label: 'Select Language',
+                                })
+                              }
+                            >
+                              <Search size={14} />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="form-label">First Name *</label>
+                          <input
+                            type="text"
+                            className="form-input"
+                            value={doc.first_name || ''}
+                            onChange={(e) => updateField('first_name', e.target.value)}
+                          />
+                        </div>
+                        <div>
+                          <label className="form-label">Username</label>
+                          <input
+                            type="text"
+                            className="form-input"
+                            value={doc.username || ''}
+                            onChange={(e) => updateField('username', e.target.value)}
+                          />
+                        </div>
+                        <div>
+                          <label className="form-label">Time Zone</label>
+                          <select
+                            className="form-select"
+                            value={doc.time_zone || ''}
+                            onChange={(e) => updateField('time_zone', e.target.value)}
+                          >
+                            <option value="">Select Time Zone...</option>
+                            {timezones.map((tz) => (
+                              <option key={tz} value={tz}>
+                                {tz}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="form-label">Middle Name</label>
+                          <input
+                            type="text"
+                            className="form-input"
+                            value={doc.middle_name || ''}
+                            onChange={(e) => updateField('middle_name', e.target.value)}
+                          />
+                        </div>
+                        <div>
+                          <label className="form-label">Last Name</label>
+                          <input
+                            type="text"
+                            className="form-input"
+                            value={doc.last_name || ''}
+                            onChange={(e) => updateField('last_name', e.target.value)}
+                          />
+                        </div>
+                        {isNew && (
+                          <div>
+                            <label className="form-label">Initial Password (Optional)</label>
+                            <input
+                              type="password"
+                              className="form-input"
+                              value={doc.new_password || ''}
+                              onChange={(e) => updateField('new_password', e.target.value)}
+                              placeholder="Leave blank to send welcome email"
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      <div style={{ display: 'flex', gap: 18, marginTop: 12, flexWrap: 'wrap' }}>
+                        {isNew && (
+                          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                            <input
+                              type="checkbox"
+                              checked={Boolean(Number(doc.send_welcome_email))}
+                              onChange={(e) => updateField('send_welcome_email', e.target.checked ? 1 : 0)}
+                              style={{ width: 16, height: 16 }}
+                            />
+                            <span style={{ fontSize: 13 }}>Send Welcome Email</span>
+                          </label>
+                        )}
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(Number(doc.unsubscribed))}
+                            onChange={(e) => updateField('unsubscribed', e.target.checked ? 1 : 0)}
+                            style={{ width: 16, height: 16 }}
+                          />
+                          <span style={{ fontSize: 13 }}>Unsubscribed</span>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 2: Roles & Permissions */}
+                {activeTab === 'roles' && (
+                  <div className="erp-card stack-lg">
+                    {/* Roles Section */}
+                    <div className="stack-sm">
+                      <div className="user-section-heading">Roles</div>
+
+                      <div>
+                        <label className="form-label">Role Profiles</label>
+                        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
+                          {activeRoleProfiles.map((rp) => (
+                            <span key={rp} className="badge badge-info" style={{ gap: 6, padding: '4px 10px' }}>
+                              <span>{rp}</span>
+                              <button
+                                type="button"
+                                onClick={() => removeRoleProfile(rp)}
+                                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, display: 'inline-flex' }}
+                                title="Remove Role Profile"
+                              >
+                                <X size={12} />
+                              </button>
+                            </span>
+                          ))}
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() =>
+                              setLinkModal({
+                                open: true,
+                                doctype: 'Role Profile',
+                                field: 'role_profiles',
+                                multi: true,
+                                label: 'Add Role Profile',
+                              })
+                            }
+                          >
+                            <Plus size={14} /> Add Role Profile
+                          </button>
+                        </div>
+                        {rolesLockedByProfile && (
+                          <div className="banner banner-info" style={{ fontSize: 12 }}>
+                            Roles are currently populated from Role Profile ({activeRoleProfiles.join(', ')}). Remove the Role Profile to edit individual roles.
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="row-between" style={{ gap: 8, flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            disabled={rolesLockedByProfile}
+                            onClick={() => setRolesFromArray(allRoles)}
+                          >
+                            Select All
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            disabled={rolesLockedByProfile}
+                            onClick={() => setRolesFromArray([])}
+                          >
+                            Unselect All
+                          </button>
+                          <span style={{ fontSize: 12, color: 'var(--text-muted)', alignSelf: 'center' }}>
+                            {checkedRolesSet.size} / {allRoles.length} selected
+                          </span>
+                        </div>
+                        <input
+                          type="text"
+                          className="form-input"
+                          value={roleSearch}
+                          onChange={(e) => setRoleSearch(e.target.value)}
+                          placeholder="Filter roles..."
+                          style={{ maxWidth: 220, minHeight: 34 }}
+                        />
+                      </div>
+
+                      <div className="perm-checkbox-grid">
+                        {filteredRoles.map((role) => {
+                          const checked = checkedRolesSet.has(role);
+                          return (
+                            <div key={role} className={`perm-checkbox-item ${checked ? 'checked' : ''}`}>
+                              <label style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0, cursor: rolesLockedByProfile ? 'not-allowed' : 'pointer' }}>
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  disabled={rolesLockedByProfile}
+                                  onChange={() => toggleRole(role)}
+                                  style={{ width: 15, height: 15, accentColor: 'var(--akuren-maroon)', flexShrink: 0 }}
+                                />
+                                <span style={{ fontSize: 13, fontWeight: checked ? 600 : 400, overflowWrap: 'anywhere' }}>
+                                  {role}
+                                </span>
+                              </label>
+                              <button
+                                type="button"
+                                className="icon-btn"
+                                style={{ width: 24, height: 24, border: 'none', background: 'transparent' }}
+                                onClick={() => inspectRolePermissions(role)}
+                                title={`View permissions for ${role}`}
+                              >
+                                <Info size={13} color="var(--text-muted)" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <hr style={{ border: 'none', borderTop: '1px solid var(--border-color)', margin: 0 }} />
+
+                    {/* Allow Modules Section */}
+                    <div className="stack-sm">
+                      <div className="user-section-heading">Allow Modules</div>
+
+                      <div>
+                        <label className="form-label">Module Profile</label>
+                        <div style={{ display: 'flex', gap: 6, maxWidth: 380 }}>
+                          <input
+                            type="text"
+                            className="form-input"
+                            value={doc.module_profile || ''}
+                            readOnly
+                            placeholder="Optional Module Profile..."
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() =>
+                              setLinkModal({
+                                open: true,
+                                doctype: 'Module Profile',
+                                field: 'module_profile',
+                                multi: false,
+                                label: 'Select Module Profile',
+                              })
+                            }
+                          >
+                            <Search size={14} />
+                          </button>
+                          {doc.module_profile && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => updateField('module_profile', '')}
+                              title="Clear Module Profile"
+                            >
+                              <X size={14} />
+                            </button>
+                          )}
+                        </div>
+                        {modulesLockedByProfile && (
+                          <div className="banner banner-info" style={{ fontSize: 12, marginTop: 8 }}>
+                            Allowed Modules are managed by Module Profile ({doc.module_profile}). Clear it to customize individual modules.
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="row-between" style={{ gap: 8, flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            disabled={modulesLockedByProfile}
+                            onClick={allowAllModules}
+                          >
+                            Select All
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            disabled={modulesLockedByProfile}
+                            onClick={unselectAllModules}
+                          >
+                            Unselect All
+                          </button>
+                          <span style={{ fontSize: 12, color: 'var(--text-muted)', alignSelf: 'center' }}>
+                            {Math.max(0, allModules.length - blockedModulesSet.size)} / {allModules.length} allowed
+                          </span>
+                        </div>
+                        <input
+                          type="text"
+                          className="form-input"
+                          value={moduleSearch}
+                          onChange={(e) => setModuleSearch(e.target.value)}
+                          placeholder="Filter modules..."
+                          style={{ maxWidth: 220, minHeight: 34 }}
+                        />
+                      </div>
+
+                      <div className="perm-checkbox-grid">
+                        {filteredModules.map((modName) => {
+                          const allowed = !blockedModulesSet.has(modName);
+                          return (
+                            <label
+                              key={modName}
+                              className={`perm-checkbox-item ${allowed ? 'checked' : ''}`}
+                              style={{ cursor: modulesLockedByProfile ? 'not-allowed' : 'pointer' }}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={allowed}
+                                disabled={modulesLockedByProfile}
+                                onChange={() => toggleModuleAllowed(modName)}
+                                style={{ width: 15, height: 15, accentColor: 'var(--akuren-maroon)', flexShrink: 0 }}
+                              />
+                              <span style={{ fontSize: 13, fontWeight: allowed ? 600 : 400, overflowWrap: 'anywhere' }}>
+                                {modName}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 3: More Information */}
+                {activeTab === 'more' && (
+                  <div className="erp-card">
+                    <div className="grid-3">
+                      <div>
+                        <label className="form-label">Gender</label>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <input
+                            type="text"
+                            className="form-input"
+                            value={doc.gender || ''}
+                            onChange={(e) => updateField('gender', e.target.value)}
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() =>
+                              setLinkModal({
+                                open: true,
+                                doctype: 'Gender',
+                                field: 'gender',
+                                multi: false,
+                                label: 'Select Gender',
+                              })
+                            }
+                          >
+                            <Search size={14} />
+                          </button>
+                        </div>
+                      </div>
+                      <div>
+                        <label className="form-label">Phone</label>
+                        <input
+                          type="text"
+                          className="form-input"
+                          value={doc.phone || ''}
+                          onChange={(e) => updateField('phone', e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <label className="form-label">Mobile No</label>
+                        <input
+                          type="text"
+                          className="form-input"
+                          value={doc.mobile_no || ''}
+                          onChange={(e) => updateField('mobile_no', e.target.value)}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="form-label">Birth Date</label>
+                        <input
+                          type="date"
+                          className="form-input"
+                          value={doc.birth_date || ''}
+                          onChange={(e) => updateField('birth_date', e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <label className="form-label">Location</label>
+                        <input
+                          type="text"
+                          className="form-input"
+                          value={doc.location || ''}
+                          onChange={(e) => updateField('location', e.target.value)}
+                        />
+                      </div>
+                      <div />
+
+                      <div style={{ gridColumn: 'span 1' }}>
+                        <label className="form-label">Interests</label>
+                        <textarea
+                          className="form-input"
+                          rows={4}
+                          value={doc.interest || ''}
+                          onChange={(e) => updateField('interest', e.target.value)}
+                        />
+                      </div>
+                      <div style={{ gridColumn: 'span 1' }}>
+                        <label className="form-label">Bio</label>
+                        <textarea
+                          className="form-input"
+                          rows={4}
+                          value={doc.bio || ''}
+                          onChange={(e) => updateField('bio', e.target.value)}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 4: Settings */}
+                {activeTab === 'settings' && (
+                  <div className="erp-card stack-md">
+                    {/* Desk Settings */}
+                    <div>
+                      <div className="user-section-heading">Desk Settings</div>
+                      <div className="grid-2">
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(Number(doc.mute_sounds))}
+                            onChange={(e) => updateField('mute_sounds', e.target.checked ? 1 : 0)}
+                          />
+                          <span>Mute Sounds</span>
+                        </label>
+                        <div>
+                          <label className="form-label">Desk Theme</label>
+                          <select
+                            className="form-select"
+                            value={doc.desk_theme || 'Light'}
+                            onChange={(e) => updateField('desk_theme', e.target.value)}
+                          >
+                            <option value="Light">Light</option>
+                            <option value="Dark">Dark</option>
+                            <option value="Automatic">Automatic</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="form-label">Code Editor Type</label>
+                          <select
+                            className="form-select"
+                            value={doc.code_editor_type || 'vscode'}
+                            onChange={(e) => updateField('code_editor_type', e.target.value)}
+                          >
+                            <option value="vscode">vscode</option>
+                            <option value="vim">vim</option>
+                            <option value="emacs">emacs</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="form-label">Banner Image</label>
+                          <input
+                            type="text"
+                            className="form-input"
+                            value={doc.banner_image || ''}
+                            onChange={(e) => updateField('banner_image', e.target.value)}
+                            placeholder="/files/banner.png"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Navigation / List / Form / Report */}
+                    <div>
+                      <div className="user-section-heading">Navigation Settings</div>
+                      <div className="grid-2">
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(Number(doc.search_bar))}
+                            onChange={(e) => updateField('search_bar', e.target.checked ? 1 : 0)}
+                          />
+                          <span>Search Bar</span>
+                        </label>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(Number(doc.notifications))}
+                            onChange={(e) => updateField('notifications', e.target.checked ? 1 : 0)}
+                          />
+                          <span>Notifications</span>
+                        </label>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(Number(doc.show_my_space))}
+                            onChange={(e) => updateField('show_my_space', e.target.checked ? 1 : 0)}
+                          />
+                          <span>Show My Space</span>
+                        </label>
+                        <div>
+                          <label className="form-label">Dock</label>
+                          <select
+                            className="form-select"
+                            value={doc.dock_mode || 'Pinned'}
+                            onChange={(e) => updateField('dock_mode', e.target.value)}
+                          >
+                            <option value="Pinned">Pinned</option>
+                            <option value="Floating">Floating</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="user-section-heading">List, Form & Report Settings</div>
+                      <div className="grid-3">
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(Number(doc.bulk_actions))}
+                            onChange={(e) => updateField('bulk_actions', e.target.checked ? 1 : 0)}
+                          />
+                          <span>Bulk Actions</span>
+                        </label>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(Number(doc.view_switcher))}
+                            onChange={(e) => updateField('view_switcher', e.target.checked ? 1 : 0)}
+                          />
+                          <span>View Switcher</span>
+                        </label>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(Number(doc.form_sidebar))}
+                            onChange={(e) => updateField('form_sidebar', e.target.checked ? 1 : 0)}
+                          />
+                          <span>Form Sidebar</span>
+                        </label>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(Number(doc.form_navigation_buttons))}
+                            onChange={(e) => updateField('form_navigation_buttons', e.target.checked ? 1 : 0)}
+                          />
+                          <span>Show navigation buttons</span>
+                        </label>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(Number(doc.timeline))}
+                            onChange={(e) => updateField('timeline', e.target.checked ? 1 : 0)}
+                          />
+                          <span>Timeline</span>
+                        </label>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(Number(doc.dashboard))}
+                            onChange={(e) => updateField('dashboard', e.target.checked ? 1 : 0)}
+                          />
+                          <span>Dashboard</span>
+                        </label>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(Number(doc.show_absolute_datetime_in_timeline))}
+                            onChange={(e) => updateField('show_absolute_datetime_in_timeline', e.target.checked ? 1 : 0)}
+                          />
+                          <span>Show Absolute Datetime</span>
+                        </label>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(Number(doc.report_split_view))}
+                            onChange={(e) => updateField('report_split_view', e.target.checked ? 1 : 0)}
+                          />
+                          <span>Split view in reports</span>
+                        </label>
+                      </div>
+                    </div>
+
+                    {/* Change Password inline fields */}
+                    <div>
+                      <div className="user-section-heading">Change Password</div>
+                      <div className="grid-2">
+                        <div>
+                          <label className="form-label">Set New Password</label>
+                          <input
+                            type="password"
+                            autoComplete="new-password"
+                            className="form-input"
+                            value={doc.new_password || ''}
+                            onChange={(e) => updateField('new_password', e.target.value)}
+                            placeholder="Enter new password and Save"
+                          />
+                        </div>
+                        <div>
+                          <label className="form-label">Redirect URL</label>
+                          <input
+                            type="text"
+                            className="form-input"
+                            value={doc.redirect_url || ''}
+                            onChange={(e) => updateField('redirect_url', e.target.value)}
+                          />
+                        </div>
+                      </div>
+                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(Number(doc.logout_all_sessions))}
+                          onChange={(e) => updateField('logout_all_sessions', e.target.checked ? 1 : 0)}
+                        />
+                        <span style={{ fontSize: 13 }}>Logout From All Devices After Changing Password</span>
+                      </label>
+                    </div>
+
+                    {/* Document Follow & Email */}
+                    <div>
+                      <div className="user-section-heading">Document Follow & Email</div>
+                      <div className="grid-2">
+                        <div>
+                          <label className="form-label">Frequency</label>
+                          <select
+                            className="form-select"
+                            value={doc.document_follow_frequency || 'Daily'}
+                            onChange={(e) => updateField('document_follow_frequency', e.target.value)}
+                          >
+                            <option value="Hourly">Hourly</option>
+                            <option value="Daily">Daily</option>
+                            <option value="Weekly">Weekly</option>
+                          </select>
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, justifyContent: 'center' }}>
+                          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                            <input
+                              type="checkbox"
+                              checked={Boolean(Number(doc.document_follow_notify))}
+                              onChange={(e) => updateField('document_follow_notify', e.target.checked ? 1 : 0)}
+                            />
+                            <span style={{ fontSize: 13 }}>Notify Followed Documents</span>
+                          </label>
+                          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                            <input
+                              type="checkbox"
+                              checked={Boolean(Number(doc.thread_notify))}
+                              onChange={(e) => updateField('thread_notify', e.target.checked ? 1 : 0)}
+                            />
+                            <span style={{ fontSize: 13 }}>Send Notifications For Email Threads</span>
+                          </label>
+                          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                            <input
+                              type="checkbox"
+                              checked={Boolean(Number(doc.allowed_in_mentions))}
+                              onChange={(e) => updateField('allowed_in_mentions', e.target.checked ? 1 : 0)}
+                            />
+                            <span style={{ fontSize: 13 }}>Allowed In Mentions</span>
+                          </label>
+                        </div>
+                      </div>
+                      <div style={{ marginTop: 8 }}>
+                        <label className="form-label">Email Signature</label>
+                        <textarea
+                          className="form-input"
+                          rows={3}
+                          value={doc.email_signature || ''}
+                          onChange={(e) => updateField('email_signature', e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Workspace & App */}
+                    <div>
+                      <div className="user-section-heading">Workspace & App</div>
+                      <div className="grid-2">
+                        <div>
+                          <label className="form-label">Default Workspace</label>
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            <input
+                              type="text"
+                              className="form-input"
+                              value={doc.default_workspace || ''}
+                              onChange={(e) => updateField('default_workspace', e.target.value)}
+                            />
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() =>
+                                setLinkModal({
+                                  open: true,
+                                  doctype: 'Workspace',
+                                  field: 'default_workspace',
+                                  multi: false,
+                                  label: 'Select Default Workspace',
+                                })
+                              }
+                            >
+                              <Search size={14} />
+                            </button>
+                          </div>
+                        </div>
+                        <div>
+                          <label className="form-label">Default App</label>
+                          <select
+                            className="form-select"
+                            value={doc.default_app || ''}
+                            onChange={(e) => updateField('default_app', e.target.value)}
+                          >
+                            <option value="">Default</option>
+                            {installedApps.map((appName) => (
+                              <option key={appName} value={appName}>
+                                {appName}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Security Settings */}
+                    <div>
+                      <div className="user-section-heading">Security Settings</div>
+                      <div className="grid-3">
+                        <div>
+                          <label className="form-label">User Type</label>
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            <input
+                              type="text"
+                              className="form-input"
+                              value={doc.user_type || ''}
+                              onChange={(e) => updateField('user_type', e.target.value)}
+                            />
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() =>
+                                setLinkModal({
+                                  open: true,
+                                  doctype: 'User Type',
+                                  field: 'user_type',
+                                  multi: false,
+                                  label: 'Select User Type',
+                                })
+                              }
+                            >
+                              <Search size={14} />
+                            </button>
+                          </div>
+                        </div>
+                        <div>
+                          <label className="form-label">Simultaneous Sessions</label>
+                          <input
+                            type="number"
+                            className="form-input"
+                            value={doc.simultaneous_sessions ?? 2}
+                            onChange={(e) => updateField('simultaneous_sessions', Number(e.target.value))}
+                          />
+                        </div>
+                        <div>
+                          <label className="form-label">Login After / Before (Hour)</label>
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            <input
+                              type="number"
+                              className="form-input"
+                              value={doc.login_after ?? 0}
+                              onChange={(e) => updateField('login_after', Number(e.target.value))}
+                              title="Login After"
+                            />
+                            <input
+                              type="number"
+                              className="form-input"
+                              value={doc.login_before ?? 0}
+                              onChange={(e) => updateField('login_before', Number(e.target.value))}
+                              title="Login Before"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="form-label">Last Login</label>
+                          <input type="text" className="form-input" value={doc.last_login || '—'} readOnly />
+                        </div>
+                        <div>
+                          <label className="form-label">Last Active</label>
+                          <input type="text" className="form-input" value={doc.last_active || '—'} readOnly />
+                        </div>
+                        <div>
+                          <label className="form-label">Last IP</label>
+                          <input type="text" className="form-input" value={doc.last_ip || '—'} readOnly />
+                        </div>
+                      </div>
+                      <div style={{ marginTop: 8 }}>
+                        <label className="form-label">Restrict IP</label>
+                        <textarea
+                          className="form-input"
+                          rows={2}
+                          value={doc.restrict_ip || ''}
+                          onChange={(e) => updateField('restrict_ip', e.target.value)}
+                          placeholder="Comma-separated IP addresses or subnets"
+                        />
+                      </div>
+                    </div>
+
+                    {/* API Access */}
+                    {!isNew && canManageUsers && (
+                      <div>
+                        <div className="user-section-heading">API Access</div>
+                        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                          <div style={{ minWidth: 220 }}>
+                            <label className="form-label">API Key</label>
+                            <input
+                              type="text"
+                              className="form-input"
+                              value={doc.api_key || 'Not generated'}
+                              readOnly
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            style={{ marginTop: 18 }}
+                            disabled={saving}
+                            onClick={handleGenerateKeys}
+                          >
+                            <KeyRound size={14} />
+                            <span>Generate Keys</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* TAB 5: Connections */}
+                {activeTab === 'connections' && !isNew && (
+                  <div className="erp-card stack-md">
+                    <div className="grid-3">
+                      {CONNECTION_GROUPS.map((grp) => (
+                        <div key={grp.group} className="stack-sm">
+                          <div className="user-section-heading" style={{ marginBottom: 4 }}>
+                            {grp.group}
+                          </div>
+                          {grp.items.map((item) => {
+                            const info = connectionsCount[item.doctype] || { count: 0 };
+                            const field = info.fieldname || item.fieldname;
+                            return (
+                              <div key={item.doctype} className="connection-pill-card">
+                                <button
+                                  type="button"
+                                  className="connection-pill-link"
+                                  onClick={() =>
+                                    navigate(
+                                      `/doctype/${encodeURIComponent(item.doctype)}?${encodeURIComponent(
+                                        field
+                                      )}=${encodeURIComponent(doc.name)}`
+                                    )
+                                  }
+                                >
+                                  <span>{item.doctype}</span>
+                                  {info.count > 0 && (
+                                    <span className="badge badge-neutral" style={{ fontSize: 11 }}>
+                                      {info.count}
+                                    </span>
+                                  )}
+                                </button>
+                                {item.allowNew && (
+                                  <button
+                                    type="button"
+                                    className="icon-btn"
+                                    style={{ width: 28, height: 28 }}
+                                    onClick={() =>
+                                      navigate(
+                                        `/doctype/${encodeURIComponent(item.doctype)}/new?${encodeURIComponent(
+                                          field
+                                        )}=${encodeURIComponent(doc.name)}`
+                                      )
+                                    }
+                                    title={`Add ${item.doctype}`}
+                                  >
+                                    <Plus size={14} />
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Shared Comments & Activity Section (Present under tabs like Frappe) */}
+                {!isNew && (
+                  <div className="erp-card stack-sm">
+                    <div className="section-header">
+                      <h2 className="section-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <MessageSquare size={15} color="var(--akuren-maroon)" />
+                        <span>Comments & Activity ({timelineItems.length})</span>
+                      </h2>
+                    </div>
+                    <form onSubmit={handleAddComment} style={{ display: 'flex', gap: 8 }}>
+                      <input
+                        type="text"
+                        className="form-input"
+                        value={commentText}
+                        onChange={(e) => setCommentText(e.target.value)}
+                        placeholder="Type a reply / comment..."
+                      />
+                      <button type="submit" className="btn btn-primary btn-sm" disabled={!commentText.trim()}>
+                        <Send size={14} />
+                      </button>
+                    </form>
+                    {timelineItems.length > 0 && (
+                      <div className="stack-sm" style={{ marginTop: 6 }}>
+                        {timelineItems.slice(0, 15).map((item) => (
+                          <div
+                            key={item.id}
+                            style={{
+                              padding: '8px 10px',
+                              borderLeft: `3px solid ${
+                                item.kind === 'comment' ? 'var(--akuren-maroon)' : 'var(--border-color)'
+                              }`,
+                              background: 'var(--bg-subtle)',
+                              borderRadius: 6,
+                              fontSize: 12.5,
+                            }}
+                          >
+                            <div>{item.text}</div>
+                            {item.date && (
+                              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+                                {String(item.date).slice(0, 19)}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Right Sidebar Summary Card */}
+              <div className="stack-md">
+                <div className="erp-card stack-sm">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    {doc.user_image ? (
+                      <img
+                        src={resolveFileUrl(doc.user_image)}
+                        alt={displayTitle}
+                        style={{
+                          width: 68,
+                          height: 68,
+                          borderRadius: 12,
+                          objectFit: 'cover',
+                          border: '1px solid var(--border-color)',
+                          flexShrink: 0,
+                        }}
+                      />
+                    ) : (
+                      <div
+                        style={{
+                          width: 68,
+                          height: 68,
+                          borderRadius: 12,
+                          background: '#f1f5f9',
+                          color: '#64748b',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: 26,
+                          fontWeight: 600,
+                          border: '1px solid var(--border-color)',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {userInitials}
+                      </div>
+                    )}
+                    <div style={{ minWidth: 0 }}>
+                      <strong style={{ fontSize: 15, display: 'block', overflowWrap: 'anywhere' }}>
+                        {displayTitle}
+                      </strong>
+                      <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>
+                        {doc.email || '—'}
+                      </div>
+                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 4 }}>
+                        {doc.user_type || 'System User'}
+                      </div>
+                    </div>
+                  </div>
+
+                  {!isNew && (
+                    <>
+                      <hr style={{ border: 'none', borderTop: '1px solid var(--border-color)', margin: '4px 0' }} />
+                      <div className="row-between">
+                        <span style={{ fontSize: 12.5, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                          <Paperclip size={13} /> Attachments ({attachments.length})
+                        </span>
+                        <div style={{ display: 'flex', gap: 4 }}>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            style={{ width: 28, height: 28 }}
+                            onClick={() => cameraRef.current?.click()}
+                            title="Camera"
+                          >
+                            <Camera size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            style={{ width: 28, height: 28 }}
+                            onClick={() => fileRef.current?.click()}
+                            title="Upload"
+                          >
+                            <Plus size={14} />
+                          </button>
+                        </div>
+                        <input
+                          ref={fileRef}
+                          type="file"
+                          multiple
+                          accept="image/*,.pdf,.doc,.docx"
+                          onChange={handleFileUpload}
+                          style={{ display: 'none' }}
+                        />
+                        <input
+                          ref={cameraRef}
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          onChange={handleFileUpload}
+                          style={{ display: 'none' }}
+                        />
+                      </div>
+
+                      {attachments.length > 0 && (
+                        <div className="stack-sm">
+                          {attachments.map((f) => (
+                            <div
+                              key={f.name || f.file_url}
+                              className="row-between"
+                              style={{
+                                fontSize: 12,
+                                padding: '6px 8px',
+                                background: 'var(--bg-subtle)',
+                                borderRadius: 6,
+                              }}
+                            >
+                              <a
+                                href={buildApiUrl(f.file_url)}
+                                target="_blank"
+                                rel="noreferrer"
+                                style={{ overflowWrap: 'anywhere', flex: 1 }}
+                              >
+                                {f.file_name || f.file_url}
+                              </a>
+                              <button
+                                type="button"
+                                className="icon-btn"
+                                style={{ width: 24, height: 24, border: 'none' }}
+                                onClick={() => handleRemoveAttachment(f)}
+                                title="Remove attachment"
+                              >
+                                <Trash2 size={12} color="var(--status-danger)" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 6 }}>
+                        <div>Modified by: {doc.modified_by || '—'}</div>
+                        <div>Created by: {doc.owner || '—'}</div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Link Picker Modal */}
+      <LinkPickerModal
+        isOpen={linkModal.open}
+        targetDoctype={linkModal.doctype}
+        label={linkModal.label}
+        onClose={() => setLinkModal({ open: false, doctype: '', field: '', multi: false, label: '' })}
+        onSelect={handleLinkPicked}
+      />
+
+      {/* Change Password Modal */}
+      {pwModalOpen && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setPwModalOpen(false)}>
+          <form
+            className="modal-sheet stack-md"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleChangePasswordSubmit}
+          >
+            <div className="row-between">
+              <strong style={{ fontSize: 16 }}>Change Password — {displayTitle}</strong>
+              <button type="button" className="icon-btn" onClick={() => setPwModalOpen(false)}>
+                <X size={16} />
+              </button>
+            </div>
+            <div>
+              <label className="form-label">Set New Password *</label>
+              <div className="input-with-icon">
+                <input
+                  type={pwVisible ? 'text' : 'password'}
+                  className="form-input"
+                  value={pwInput}
+                  onChange={(e) => setPwInput(e.target.value)}
+                  required
+                  autoFocus
+                  style={{ paddingRight: 40 }}
+                />
+                <button
+                  type="button"
+                  className="input-icon-btn"
+                  onClick={() => setPwVisible((v) => !v)}
+                >
+                  {pwVisible ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <input
+                type="checkbox"
+                checked={pwLogoutAll}
+                onChange={(e) => setPwLogoutAll(e.target.checked)}
+              />
+              <span style={{ fontSize: 13 }}>Logout From All Devices After Changing Password</span>
+            </label>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPwModalOpen(false)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
+                Change Password
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Impersonate Modal */}
+      {impersonateModalOpen && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setImpersonateModalOpen(false)}>
+          <form
+            className="modal-sheet stack-md"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleImpersonate}
+          >
+            <div className="row-between">
+              <strong style={{ fontSize: 16 }}>Impersonate {displayTitle}</strong>
+              <button type="button" className="icon-btn" onClick={() => setImpersonateModalOpen(false)}>
+                <X size={16} />
+              </button>
+            </div>
+            <div>
+              <label className="form-label">Reason for impersonating *</label>
+              <textarea
+                className="form-input"
+                rows={3}
+                value={impersonateReason}
+                onChange={(e) => setImpersonateReason(e.target.value)}
+                required
+                placeholder="Note: This will be shared with user."
+              />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setImpersonateModalOpen(false)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary btn-sm" disabled={saving || !impersonateReason.trim()}>
+                Confirm Impersonate
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Role Perm Info Inspector Modal */}
+      {roleInfoModal.open && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setRoleInfoModal({ open: false, role: '', loading: false, perms: [] })}
+        >
+          <div className="modal-sheet stack-sm" onClick={(e) => e.stopPropagation()}>
+            <div className="row-between">
+              <strong style={{ fontSize: 15 }}>Permissions for Role: {roleInfoModal.role}</strong>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setRoleInfoModal({ open: false, role: '', loading: false, perms: [] })}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            {roleInfoModal.loading ? (
+              <AkurenLoader size="sm" />
+            ) : roleInfoModal.perms.length === 0 ? (
+              <div className="center-state">No explicit DocType permissions found for this role.</div>
+            ) : (
+              <div style={{ overflowX: 'auto', maxHeight: '60vh' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                  <thead>
+                    <tr style={{ background: 'var(--bg-subtle)', borderBottom: '1px solid var(--border-color)' }}>
+                      <th style={{ textAlign: 'left', padding: '7px 8px' }}>DocType</th>
+                      <th style={{ padding: '7px 6px' }}>Read</th>
+                      <th style={{ padding: '7px 6px' }}>Write</th>
+                      <th style={{ padding: '7px 6px' }}>Create</th>
+                      <th style={{ padding: '7px 6px' }}>Delete</th>
+                      <th style={{ padding: '7px 6px' }}>Submit</th>
+                      <th style={{ padding: '7px 6px' }}>Report</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {roleInfoModal.perms.map((p, idx) => (
+                      <tr key={idx} style={{ borderBottom: '1px solid var(--border-color)' }}>
+                        <td style={{ padding: '6px 8px', fontWeight: 600 }}>{p.parent}</td>
+                        <td style={{ textAlign: 'center' }}>{p.read ? '✓' : '—'}</td>
+                        <td style={{ textAlign: 'center' }}>{p.write ? '✓' : '—'}</td>
+                        <td style={{ textAlign: 'center' }}>{p.create ? '✓' : '—'}</td>
+                        <td style={{ textAlign: 'center' }}>{p.delete ? '✓' : '—'}</td>
+                        <td style={{ textAlign: 'center' }}>{p.submit ? '✓' : '—'}</td>
+                        <td style={{ textAlign: 'center' }}>{p.report ? '✓' : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* API Keys One-Time Display Modal */}
+      {apiKeysModal.open && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setApiKeysModal({ open: false, apiKey: '', apiSecret: '' })}
+        >
+          <div className="modal-sheet stack-md" onClick={(e) => e.stopPropagation()}>
+            <div className="row-between">
+              <strong style={{ fontSize: 16 }}>
+                <Lock size={15} style={{ verticalAlign: 'middle', marginRight: 6 }} />
+                Generated API Keys
+              </strong>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setApiKeysModal({ open: false, apiKey: '', apiSecret: '' })}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="banner banner-warning" style={{ fontSize: 12.5 }}>
+              Copy your API Secret now. For security, it will not be shown again once this dialog closes.
+            </div>
+            <div>
+              <label className="form-label">API Key</label>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <input type="text" className="form-input" value={apiKeysModal.apiKey} readOnly />
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => navigator.clipboard?.writeText(apiKeysModal.apiKey)}
+                >
+                  <Copy size={14} />
+                </button>
+              </div>
+            </div>
+            <div>
+              <label className="form-label">API Secret</label>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <input type="text" className="form-input" value={apiKeysModal.apiSecret} readOnly />
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => navigator.clipboard?.writeText(apiKeysModal.apiSecret)}
+                >
+                  <Copy size={14} />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </AppShell>
+  );
+}

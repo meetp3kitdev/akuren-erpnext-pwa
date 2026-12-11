@@ -1587,3 +1587,183 @@ textarea {
     padding-bottom: env(safe-area-inset-bottom);
   }
 }
+
+/* =========================================================
+   ERPNext User Form, Tabs, Role/Module Matrix & Connections
+   ========================================================= */
+@media (max-width: 959px) {
+  .desktop-only {
+    display: none !important;
+  }
+}
+
+.user-form-shell {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .user-form-shell {
+    grid-template-columns: minmax(0, 1fr) 265px;
+  }
+  .user-form-shell .grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 719px) {
+  .user-form-shell .grid-3,
+  .user-form-shell .grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.erp-tabs-bar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.erp-tabs-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.erp-tab-btn {
+  position: relative;
+  background: none;
+  border: none;
+  padding: 13px 4px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.erp-tab-btn:hover {
+  color: var(--text-primary);
+}
+
+.erp-tab-btn.active {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.erp-tab-btn.active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--akuren-maroon);
+  border-radius: 2px;
+}
+
+.user-section-heading {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 10px;
+}
+
+.perm-checkbox-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px 14px;
+}
+
+@media (min-width: 540px) {
+  .perm-checkbox-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 860px) {
+  .perm-checkbox-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.perm-checkbox-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  min-height: 34px;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.perm-checkbox-item:hover {
+  background: var(--bg-subtle);
+}
+
+.perm-checkbox-item.checked {
+  background: rgba(156, 47, 42, 0.04);
+  border-color: rgba(156, 47, 42, 0.16);
+}
+
+.connection-pill-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  min-height: 40px;
+}
+
+.connection-pill-link {
+  background: none;
+  border: none;
+  padding: 2px 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  text-align: left;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.connection-pill-link:hover {
+  color: var(--akuren-maroon);
+}
+
+/* Dark Pill Hover Tooltips on Left App Rail & User Avatar (Frappe v16 parity) */
+.app-rail .rail-item,
+.app-rail .avatar-circle {
+  position: relative;
+}
+
+.app-rail .rail-item[data-tooltip]:hover::after,
+.app-rail .avatar-circle[data-tooltip]:hover::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%);
+  background: #171717;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  padding: 5px 9px;
+  border-radius: 6px;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 90;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+}

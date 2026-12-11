@@ -37,28 +37,6 @@ export async function fetchWorkspaces(force = false) {
   if (cachedWorkspaces && !force) return cachedWorkspaces;
 
   try {
-    const res = await apiRequest('/api/method/frappe.desk.desktop.get_workspace_sidebar_items');
-    const pages = res?.message?.pages || res?.pages || [];
-    if (Array.isArray(pages) && pages.length > 0) {
-      cachedWorkspaces = pages
-        .filter((p) => !p.is_hidden)
-        .map((p) => ({
-          name: p.name,
-          title: p.title || p.label || p.name,
-          label: p.label || p.title || p.name,
-          slug: slugifyDesk(p.name),
-          module: p.module || '',
-          icon: p.icon || '',
-          parent_page: p.parent_page || '',
-          public: p.public ?? 1,
-        }));
-      return cachedWorkspaces;
-    }
-  } catch {
-    // Fallback to resource query
-  }
-
-  try {
     const res = await apiRequest('/api/resource/Workspace', {
       params: {
         fields: JSON.stringify(['name', 'title', 'label', 'module', 'icon', 'parent_page', 'sequence_id', 'is_hidden']),

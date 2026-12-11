@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Download, Play } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import AkurenLoader from '../components/AkurenLoader';
@@ -17,16 +17,35 @@ export default function QueryReportPage() {
   const reportName = decodeURIComponent(rawName || '');
   const { company } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
+  const initialUser = searchParams.get('user') || '';
+  const initialDoctype = searchParams.get('doctype') || '';
+  const isUserReport =
+    Boolean(initialUser) ||
+    reportName === 'Permitted Documents For User' ||
+    reportName === 'User Doctype Permissions';
 
   const [meta, setMeta] = useState(null);
   const [fromDate, setFromDate] = useState(getDefaultMonthStart());
   const [toDate, setToDate] = useState(getTodayIso());
   const [companyFilter, setCompanyFilter] = useState(company?.name || '');
+  const [userFilter, setUserFilter] = useState(initialUser);
+  const [doctypeFilter, setDoctypeFilter] = useState(
+    initialDoctype || (reportName === 'Permitted Documents For User' ? 'Item' : '')
+  );
   const [columns, setColumns] = useState([]);
   const [rows, setRows] = useState([]);
   const [summary, setSummary] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    setUserFilter(searchParams.get('user') || '');
+    setDoctypeFilter(
+      searchParams.get('doctype') || (reportName === 'Permitted Documents For User' ? 'Item' : '')
+    );
+  }, [reportName, searchParams]);
 
   useEffect(() => {
     if (company?.name && !companyFilter) setCompanyFilter(company.name);
@@ -39,9 +58,14 @@ export default function QueryReportPage() {
       const rMeta = await getReportMeta(reportName);
       setMeta(rMeta);
       const filters = {};
-      if (companyFilter || company?.name) filters.company = companyFilter || company?.name;
-      if (fromDate) filters.from_date = fromDate;
-      if (toDate) filters.to_date = toDate;
+      if (isUserReport) {
+        if (userFilter) filters.user = userFilter;
+        if (doctypeFilter) filters.doctype = doctypeFilter;
+      } else {
+        if (companyFilter || company?.name) filters.company = companyFilter || company?.name;
+        if (fromDate) filters.from_date = fromDate;
+        if (toDate) filters.to_date = toDate;
+      }
 
       const data = await runQueryReport(reportName, filters);
       setColumns(data.columns || []);
@@ -52,7 +76,7 @@ export default function QueryReportPage() {
     } finally {
       setLoading(false);
     }
-  }, [reportName, companyFilter, company, fromDate, toDate]);
+  }, [reportName, isUserReport, userFilter, doctypeFilter, companyFilter, company, fromDate, toDate]);
 
   useEffect(() => {
     execute();
@@ -95,36 +119,63 @@ export default function QueryReportPage() {
       <div className="stack-md">
         {/* Filters */}
         <div className="erp-card erp-card-amber">
-          <div className="grid-3">
-            <div>
-              <label className="form-label">Company</label>
-              <input
-                type="text"
-                className="form-input"
-                value={companyFilter}
-                onChange={(e) => setCompanyFilter(e.target.value)}
-                placeholder="Company"
-              />
+          {isUserReport ? (
+            <div className="grid-2">
+              <div>
+                <label className="form-label">User</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  value={userFilter}
+                  onChange={(e) => setUserFilter(e.target.value)}
+                  placeholder="User email or Administrator"
+                />
+              </div>
+              {reportName === 'Permitted Documents For User' && (
+                <div>
+                  <label className="form-label">DocType</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    value={doctypeFilter}
+                    onChange={(e) => setDoctypeFilter(e.target.value)}
+                    placeholder="Item, Warehouse, Company..."
+                  />
+                </div>
+              )}
             </div>
-            <div>
-              <label className="form-label">From Date</label>
-              <input
-                type="date"
-                className="form-input"
-                value={fromDate}
-                onChange={(e) => setFromDate(e.target.value)}
-              />
+          ) : (
+            <div className="grid-3">
+              <div>
+                <label className="form-label">Company</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  value={companyFilter}
+                  onChange={(e) => setCompanyFilter(e.target.value)}
+                  placeholder="Company"
+                />
+              </div>
+              <div>
+                <label className="form-label">From Date</label>
+                <input
+                  type="date"
+                  className="form-input"
+                  value={fromDate}
+                  onChange={(e) => setFromDate(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="form-label">To Date</label>
+                <input
+                  type="date"
+                  className="form-input"
+                  value={toDate}
+                  onChange={(e) => setToDate(e.target.value)}
+                />
+              </div>
             </div>
-            <div>
-              <label className="form-label">To Date</label>
-              <input
-                type="date"
-                className="form-input"
-                value={toDate}
-                onChange={(e) => setToDate(e.target.value)}
-              />
-            </div>
-          </div>
+          )}
 
           <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
             <button type="button" className="btn btn-primary btn-sm" onClick={execute} disabled={loading}>

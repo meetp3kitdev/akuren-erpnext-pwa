@@ -1,0 +1,207 @@
+import { apiRequest } from './client';
+import { getDoc, listDocs, saveDoc } from './doctype';
+import { isSandboxMode, saveSandboxDoc } from './sandboxStore';
+
+export async function getAllSystemRoles() {
+  try {
+    const res = await apiRequest('/api/method/frappe.core.doctype.user.user.get_all_roles');
+    if (Array.isArray(res?.message)) {
+      return [...res.message].sort((a, b) => a.localeCompare(b));
+    }
+  } catch {
+    // Fallback below
+  }
+  const rows = await listDocs('Role', {
+    fields: ['name'],
+    filters: [['disabled', '=', 0]],
+    limit: 300,
+  }).catch(() => []);
+  return rows
+    .map((r) => r.name)
+    .filter((n) => !['All', 'Guest'].includes(n))
+    .sort((a, b) => a.localeCompare(b));
+}
+
+export async function getAllSystemModules() {
+  const rows = await listDocs('Module Def', {
+    fields: ['name'],
+    limit: 200,
+  }).catch(() => []);
+  return rows.map((r) => r.name).sort((a, b) => a.localeCompare(b));
+}
+
+export async function loadUserFullDoc(userName) {
+  try {
+    const res = await apiRequest('/api/method/frappe.desk.form.load.getdoc', {
+      params: { doctype: 'User', name: userName },
+    });
+    const doc = Array.isArray(res?.docs) ? res.docs[0] : null;
+    if (doc) {
+      let mergedDoc = doc;
+      if (isSandboxMode()) {
+        mergedDoc = await getDoc('User', userName).catch(() => doc);
+      }
+      const onloadModules = Array.isArray(doc.__onload?.all_modules)
+        ? [...doc.__onload.all_modules].sort((a, b) => a.localeCompare(b))
+        : [];
+      return {
+        doc: mergedDoc,
+        docinfo: res?.docinfo || {},
+        allModules: onloadModules,
+      };
+    }
+  } catch {
+    // Fallback below
+  }
+
+  const doc = await getDoc('User', userName);
+  const allModules = await getAllSystemModules();
+  return { doc, docinfo: {}, allModules };
+}
+
+export async function saveUserDoc(doc, { isNew = false } = {}) {
+  if (isSandboxMode()) {
+    return saveSandboxDoc('User', doc, { isNew });
+  }
+  return saveDoc('User', doc, { isNew });
+}
+
+export async function getRolePermInfo(role) {
+  const res = await apiRequest('/api/method/frappe.core.doctype.user.user.get_perm_info', {
+    params: { role },
+  });
+  return Array.isArray(res?.message) ? res.message : [];
+}
+
+export async function getRolesForRoleProfiles(profileNames) {
+  const unique = new Set();
+  for (const name of profileNames || []) {
+    if (!name) continue;
+    try {
+      const rp = await getDoc('Role Profile', name);
+      (rp?.roles || []).forEach((r) => {
+        if (r.role) unique.add(r.role);
+      });
+    } catch {
+      // Ignore single profile fetch failure
+    }
+  }
+  return Array.from(unique);
+}
+
+export async function getModuleProfileBlockedModules(moduleProfile) {
+  if (!moduleProfile) return [];
+  const res = await apiRequest('/api/method/frappe.core.doctype.user.user.get_module_profile', {
+    params: { module_profile: moduleProfile },
+  });
+  return (res?.message || []).map((r) => r.module).filter(Boolean);
+}
+
+export async function getAllTimezones() {
+  try {
+    const res = await apiRequest('/api/method/frappe.core.doctype.user.user.get_timezones');
+    return res?.message?.timezones || [];
+  } catch {
+    return ['Asia/Kolkata', 'UTC'];
+  }
+}
+
+export async function getInstalledApps() {
+  try {
+    const res = await apiRequest('/api/method/frappe.apps.get_apps');
+    return Array.isArray(res?.message) ? res.message : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function changeUserPassword(user, newPassword, logoutAllSessions = true) {
+  return apiRequest('/api/method/frappe.core.doctype.user.user.change_password', {
+    method: 'POST',
+    body: {
+      user,
+      new_password: newPassword,
+      logout_all_sessions: logoutAllSessions ? 1 : 0,
+    },
+  });
+}
+
+export async function resetUserPassword(user) {
+  return apiRequest('/api/method/frappe.core.doctype.user.user.reset_password', {
+    method: 'POST',
+    body: { user },
+  });
+}
+
+export async function generateUserApiKeys(user) {
+  const res = await apiRequest('/api/method/frappe.core.doctype.user.user.generate_keys', {
+    method: 'POST',
+    body: { user },
+  });
+  return res?.message || res;
+}
+
+export async function impersonateUser(user, reason) {
+  return apiRequest('/api/method/frappe.core.doctype.user.user.impersonate', {
+    method: 'POST',
+    body: { user, reason },
+  });
+}
+
+export async function checkUserEmailAccount(email) {
+  const res = await apiRequest('/api/method/frappe.core.doctype.user.user.has_email_account', {
+    params: { email },
+  });
+  return Array.isArray(res?.message) ? res.message : [];
+}
+
+const USER_CONNECTION_DOCTYPES = [
+  'Contact',
+  'Access Log',
+  'Activity Log',
+  'Route History',
+  'User Permission',
+  'Document Follow',
+  'Communication',
+  'ToDo',
+  'Token Cache',
+];
+
+export async function getUserConnectionsCount(userName) {
+  try {
+    const res = await apiRequest('/api/method/frappe.desk.notifications.get_open_count', {
+      params: {
+        doctype: 'User',
+        name: userName,
+        items: JSON.stringify(USER_CONNECTION_DOCTYPES),
+      },
+    });
+    const list = res?.message?.external_links_found || res?.count?.external_links_found || [];
+    const map = {};
+    list.forEach((entry) => {
+      if (entry?.doctype) {
+        map[entry.doctype] = {
+          count: Number(entry.count || 0),
+          openCount: Number(entry.open_count || 0),
+          fieldname: entry.fieldname || (entry.doctype === 'ToDo' ? 'allocated_to' : 'user'),
+        };
+      }
+    });
+    return map;
+  } catch {
+    return {};
+  }
+}
+
+export async function addUserComment(userName, content, commentEmail, commentBy) {
+  return apiRequest('/api/method/frappe.desk.form.utils.add_comment', {
+    method: 'POST',
+    body: {
+      reference_doctype: 'User',
+      reference_name: userName,
+      content,
+      comment_email: commentEmail,
+      comment_by: commentBy,
+    },
+  });
+}

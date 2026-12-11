@@ -7,9 +7,16 @@ import { fetchItems } from '../api/items';
 import { fetchWorkspaces } from '../api/workspace';
 import { listAvailableReports } from '../api/reports';
 import { translateErpLabel } from '../utils/erpLabels';
+import { useAuth } from '../hooks/useAuth';
+import {
+  canAccessReport,
+  canReadDocType,
+  isModulePermitted,
+} from '../api/permissions';
 
 export default function GlobalSearchModal({ isOpen, onClose }) {
   const { t, i18n } = useTranslation();
+  const { permissions } = useAuth();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [itemHits, setItemHits] = useState([]);
@@ -30,7 +37,15 @@ export default function GlobalSearchModal({ isOpen, onClose }) {
   const matchedRoutes = useMemo(() => {
     const q = query.trim().toLowerCase();
     const staticItems = ALL_DOCTYPES_INDEX.filter(
-      (entry, idx, arr) => arr.findIndex((x) => x.route === entry.route) === idx
+      (entry, idx, arr) =>
+        arr.findIndex((x) => x.route === entry.route) === idx &&
+        isModulePermitted(entry.moduleId, permissions) &&
+        (!entry.doctype || canReadDocType(permissions, entry.doctype)) &&
+        (!entry.route?.startsWith('/desk/query-report/') ||
+          canAccessReport(
+            permissions,
+            decodeURIComponent(entry.route.replace('/desk/query-report/', ''))
+          ))
     );
     const wsItems = workspaces.map((ws) => ({
       label: `${ws.title || ws.name} (Workspace)`,
@@ -49,7 +64,7 @@ export default function GlobalSearchModal({ isOpen, onClose }) {
           entry.moduleLabel.toLowerCase().includes(q)
       )
       .slice(0, 18);
-  }, [query, workspaces]);
+  }, [query, workspaces, permissions]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -64,8 +79,12 @@ export default function GlobalSearchModal({ isOpen, onClose }) {
       setSearching(true);
       try {
         const [items, reports] = await Promise.all([
-          fetchItems({ search: q, limit: 6 }).catch(() => []),
-          listAvailableReports(q, 6).catch(() => []),
+          canReadDocType(permissions, 'Item')
+            ? fetchItems({ search: q, limit: 6 }).catch(() => [])
+            : Promise.resolve([]),
+          listAvailableReports(q, 6)
+            .then((rpts) => rpts.filter((r) => canAccessReport(permissions, r.name)))
+            .catch(() => []),
         ]);
         if (active) {
           setItemHits(items);
@@ -79,7 +98,7 @@ export default function GlobalSearchModal({ isOpen, onClose }) {
       active = false;
       clearTimeout(timer);
     };
-  }, [isOpen, query]);
+  }, [isOpen, query, permissions]);
 
   if (!isOpen) return null;
 

@@ -11,6 +11,8 @@ import WorkspacePage from './pages/WorkspacePage';
 import QueryReportPage from './pages/QueryReportPage';
 import DocListPage from './pages/DocListPage';
 import DocFormPage from './pages/DocFormPage';
+import UserFormPage from './pages/UserFormPage';
+import PermissionManagerPage from './pages/PermissionManagerPage';
 import PartsPage from './pages/PartsPage';
 import NewPartPage from './pages/NewPartPage';
 import PartDetailPage from './pages/PartDetailPage';
@@ -59,6 +61,9 @@ function AppRoutes() {
 
       {/* Module & Generic DocType Routes */}
       <Route path="/module/:moduleId" element={<ProtectedRoute><ModuleHomePage /></ProtectedRoute>} />
+      <Route path="/page/permission-manager" element={<ProtectedRoute><PermissionManagerPage /></ProtectedRoute>} />
+      <Route path="/doctype/User/new" element={<ProtectedRoute><UserFormPage /></ProtectedRoute>} />
+      <Route path="/doctype/User/:name" element={<ProtectedRoute><UserFormPage /></ProtectedRoute>} />
       <Route path="/doctype/:doctype" element={<ProtectedRoute><DocListPage /></ProtectedRoute>} />
       <Route path="/doctype/:doctype/:name" element={<ProtectedRoute><DocFormPage /></ProtectedRoute>} />
       <Route path="/settings/:doctype" element={<ProtectedRoute><DocFormPage isSingleMode /></ProtectedRoute>} />
