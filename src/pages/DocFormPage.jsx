@@ -1,11 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Camera, Check, MessageSquare, Plus, Printer, Save, Search, Send, Trash2, XCircle } from 'lucide-react';
+import { Camera, Check, Image as ImageIcon, MessageSquare, Plus, Printer, Save, Search, Send, Trash2, XCircle } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import LinkPickerModal from '../components/LinkPickerModal';
 import {
   cancelDoc,
   deleteDoc,
+  deleteDocAttachment,
   getDoc,
   getDocAttachments,
   getDocTypeMeta,
@@ -60,6 +61,8 @@ export default function DocFormPage({ isSingleMode = false }) {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [showAllFields, setShowAllFields] = useState(true);
+  const attachCameraRef = useRef(null);
+  const attachFileRef = useRef(null);
 
   const [linkModal, setLinkModal] = useState({
     open: false,
@@ -274,21 +277,43 @@ export default function DocFormPage({ isSingleMode = false }) {
   };
 
   const handleAttachFile = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file || !doc.name) return;
+    const selectedFiles = Array.from(e.target.files || []);
+    if (!selectedFiles.length || !doc.name) return;
     setSaving(true);
     setError('');
     try {
-      const prepared = file.type.startsWith('image/') ? await compressImageFile(file) : file;
-      await uploadDocFile(doctype, doc.name, prepared, false);
+      for (const file of selectedFiles) {
+        const prepared =
+          file.type.startsWith('image/') || isImageUrl(file.name)
+            ? await compressImageFile(file)
+            : file;
+        await uploadDocFile(doctype, doc.name, prepared, false);
+      }
       const files = await getDocAttachments(doctype, doc.name);
       setAttachments(files);
-      setSuccess('Attachment uploaded.');
+      setSuccess(t('parts.uploadSuccess'));
     } catch (err) {
-      setError(err?.message || 'Upload failed');
+      setError(err?.message || t('common.saveError'));
     } finally {
       setSaving(false);
-      e.target.value = '';
+      if (e.target) e.target.value = '';
+    }
+  };
+
+  const handleRemoveAttachment = async (file) => {
+    if (!doc.name) return;
+    setSaving(true);
+    setError('');
+    try {
+      await deleteDocAttachment(doctype, doc.name, file);
+      setAttachments((prev) =>
+        prev.filter((f) => !(f.name === file.name && f.file_url === file.file_url))
+      );
+      setSuccess(t('parts.photoRemoved'));
+    } catch (err) {
+      setError(err?.message || t('common.saveError'));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -669,38 +694,95 @@ export default function DocFormPage({ isSingleMode = false }) {
           {/* Attachments */}
           {!isSingle && !isNew && doc.name && (
             <div className="erp-card">
-              <div className="section-header">
+              <div className="section-header" style={{ flexWrap: 'wrap', gap: 8 }}>
                 <h2 className="section-title">
                   {t('desk.attachments')} ({attachments.length})
                 </h2>
-                <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }}>
-                  <Camera size={15} />
-                  <span>{t('desk.uploadAttachment')}</span>
-                  <input type="file" style={{ display: 'none' }} onChange={handleAttachFile} />
-                </label>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={saving}
+                    onClick={() => attachCameraRef.current?.click()}
+                  >
+                    <Camera size={15} />
+                    <span>{t('parts.capturePhoto')}</span>
+                  </button>
+                  <input
+                    ref={attachCameraRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    style={{ position: 'fixed', left: '-9999px', width: 1, height: 1, opacity: 0 }}
+                    onChange={handleAttachFile}
+                  />
+
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={saving}
+                    onClick={() => attachFileRef.current?.click()}
+                  >
+                    <ImageIcon size={15} />
+                    <span>{t('desk.uploadAttachment')}</span>
+                  </button>
+                  <input
+                    ref={attachFileRef}
+                    type="file"
+                    accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv"
+                    multiple
+                    style={{ position: 'fixed', left: '-9999px', width: 1, height: 1, opacity: 0 }}
+                    onChange={handleAttachFile}
+                  />
+                </div>
               </div>
               {attachments.length === 0 ? (
                 <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>No attachments yet.</div>
               ) : (
                 <div className="stack-sm">
                   {attachments.map((f) => (
-                    <a
-                      key={f.name}
-                      href={resolveFileUrl(f.file_url)}
-                      target="_blank"
-                      rel="noreferrer"
+                    <div
+                      key={f.name || f.file_url}
                       className="erp-card"
                       style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 10 }}
                     >
-                      {isImageUrl(f.file_url || f.file_name) && (
-                        <img
-                          src={resolveFileUrl(f.file_url)}
-                          alt={f.file_name}
-                          style={{ width: 40, height: 40, borderRadius: 6, objectFit: 'cover' }}
-                        />
-                      )}
-                      <span style={{ fontSize: 13, fontWeight: 600 }}>{f.file_name}</span>
-                    </a>
+                      <a
+                        href={resolveFileUrl(f.file_url)}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}
+                      >
+                        {isImageUrl(f.file_url || f.file_name) && (
+                          <img
+                            src={resolveFileUrl(f.file_url)}
+                            alt={f.file_name}
+                            style={{ width: 44, height: 44, borderRadius: 6, objectFit: 'cover', flexShrink: 0 }}
+                          />
+                        )}
+                        <span
+                          style={{
+                            fontSize: 13,
+                            fontWeight: 600,
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {f.file_name}
+                        </span>
+                      </a>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        style={{ width: 34, padding: 0, flexShrink: 0, color: 'var(--status-danger-text)' }}
+                        disabled={saving}
+                        onClick={() => handleRemoveAttachment(f)}
+                        title={t('parts.removePhoto')}
+                        aria-label={t('parts.removePhoto')}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
                   ))}
                 </div>
               )}

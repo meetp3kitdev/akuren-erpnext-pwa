@@ -2,6 +2,7 @@ import { apiRequest } from './client';
 import {
   cancelSandboxDoc,
   deleteSandboxDoc,
+  deleteSandboxFile,
   getSandboxDoc,
   isSandboxMode,
   mergeSandboxFiles,
@@ -244,13 +245,28 @@ export async function getDocAttachments(doctype, name) {
           ['attached_to_name', '=', name],
         ]),
         order_by: 'creation desc',
-        limit_page_length: 40,
+        limit_page_length: 100,
       },
     });
     remote = res?.data || [];
   } catch {
     remote = [];
   }
+
+  if (remote.length === 0) {
+    try {
+      const docRes = await apiRequest('/api/method/frappe.desk.form.load.getdoc', {
+        params: { doctype, name },
+      });
+      const attached = docRes?.docinfo?.attachments || [];
+      if (Array.isArray(attached) && attached.length > 0) {
+        remote = attached;
+      }
+    } catch {
+      // Ignore fallback error
+    }
+  }
+
   return isSandboxMode() ? mergeSandboxFiles(doctype, name, remote) : remote;
 }
 
@@ -264,11 +280,43 @@ export async function uploadDocFile(doctype, name, file, isPrivate = false) {
   formData.append('doctype', doctype);
   formData.append('docname', name);
   formData.append('is_private', isPrivate ? '1' : '0');
+  formData.append('from_form', '1');
 
   const res = await apiRequest('/api/method/upload_file', {
     method: 'POST',
     body: formData,
     isFormData: true,
   });
-  return res?.message || res;
+  return res?.message || res?.data || res;
+}
+
+export async function deleteDocAttachment(doctype, name, file) {
+  const fileName = file?.name || '';
+  const fileUrl = file?.file_url || '';
+
+  if (isSandboxMode()) {
+    deleteSandboxFile(doctype, name, fileName, fileUrl);
+    return true;
+  }
+
+  if (!fileName || String(fileName).startsWith('primary-')) {
+    return true;
+  }
+
+  try {
+    await apiRequest('/api/method/frappe.desk.form.utils.remove_attach', {
+      method: 'POST',
+      body: {
+        fid: fileName,
+        dt: doctype,
+        dn: name,
+      },
+    });
+    return true;
+  } catch {
+    await apiRequest(`/api/resource/File/${encodeURIComponent(fileName)}`, {
+      method: 'DELETE',
+    });
+    return true;
+  }
 }

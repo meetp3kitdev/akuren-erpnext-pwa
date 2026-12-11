@@ -135,7 +135,9 @@
     "uploadSuccess": "ફોટો ERPNext માં અપલોડ થઈ ગયો છે.",
     "setPrimary": "મુખ્ય ફોટો બનાવો",
     "primary": "મુખ્ય",
-    "primaryUpdated": "મુખ્ય ફોટો અપડેટ થઈ ગયો છે."
+    "primaryUpdated": "મુખ્ય ફોટો અપડેટ થઈ ગયો છે.",
+    "removePhoto": "ફોટો દૂર કરો",
+    "photoRemoved": "ફોટો દૂર કરવામાં આવ્યો છે."
   },
   "scan": {
     "title": "બારકોડ અને QR સ્કેનર",

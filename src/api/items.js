@@ -1,4 +1,5 @@
 import { apiRequest } from './client';
+import { deleteDocAttachment } from './doctype';
 import {
   getSandboxDoc,
   isSandboxMode,
@@ -223,6 +224,14 @@ export async function uploadItemPhoto(itemCode, file, isPrivate = false) {
     isFormData: true,
   });
   return res?.message || res?.data || res;
+}
+
+export async function deleteItemPhoto(itemCode, file, isPrimary = false, nextPrimaryUrl = '') {
+  await deleteDocAttachment('Item', itemCode, file);
+  if (isPrimary) {
+    return await updateItem(itemCode, { image: nextPrimaryUrl || '' });
+  }
+  return null;
 }
 
 export async function lookupItemByBarcode(barcode) {

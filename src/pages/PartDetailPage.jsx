@@ -10,10 +10,12 @@ import {
   Image as ImageIcon,
   Package,
   QrCode,
+  Trash2,
   X,
 } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import {
+  deleteItemPhoto,
   fetchItemAttachments,
   fetchItemBins,
   fetchItemDetail,
@@ -42,6 +44,7 @@ export default function PartDetailPage() {
   const [error, setError] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
   const [previewUrl, setPreviewUrl] = useState('');
+  const [removingKey, setRemovingKey] = useState('');
   const cameraInputRef = useRef(null);
   const galleryInputRef = useRef(null);
 
@@ -130,6 +133,35 @@ export default function PartDetailPage() {
       setStatusMsg(t('parts.primaryUpdated'));
     } catch (err) {
       setError(err?.message || t('common.saveError'));
+    }
+  };
+
+  const handleRemovePhoto = async (file) => {
+    const targetDocName = item?.name || decodedCode;
+    const key = file.name || file.file_url;
+    setRemovingKey(key);
+    setError('');
+    setStatusMsg('');
+    try {
+      const remaining = attachments.filter(
+        (f) => !(f.name === file.name && f.file_url === file.file_url)
+      );
+      const isPrimary = Boolean(item?.image && item.image === file.file_url);
+      const nextPrimaryUrl = isPrimary ? remaining[0]?.file_url || '' : '';
+
+      const updatedItem = await deleteItemPhoto(targetDocName, file, isPrimary, nextPrimaryUrl);
+      setAttachments(remaining);
+      if (isPrimary) {
+        setItem((prev) =>
+          updatedItem || (prev ? { ...prev, image: nextPrimaryUrl || null } : prev)
+        );
+      }
+      setStatusMsg(t('parts.photoRemoved'));
+      await loadData({ silent: true });
+    } catch (err) {
+      setError(err?.message || t('common.saveError'));
+    } finally {
+      setRemovingKey('');
     }
   };
 
@@ -397,14 +429,43 @@ export default function PartDetailPage() {
                   {attachments.map((file) => {
                     const full = resolveFileUrl(file.file_url);
                     const isPrimary = item.image === file.file_url;
+                    const fileKey = file.name || file.file_url;
+                    const isRemoving = removingKey === fileKey;
                     return (
-                      <div key={file.name} className="photo-tile">
+                      <div key={fileKey} className="photo-tile">
                         <img
                           src={full}
                           alt={file.file_name}
                           onClick={() => setPreviewUrl(full)}
-                          style={{ cursor: 'pointer' }}
+                          style={{ cursor: 'pointer', opacity: isRemoving ? 0.45 : 1 }}
                         />
+                        <button
+                          type="button"
+                          disabled={isRemoving || uploading}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRemovePhoto(file);
+                          }}
+                          title={t('parts.removePhoto')}
+                          aria-label={t('parts.removePhoto')}
+                          style={{
+                            position: 'absolute',
+                            top: 6,
+                            right: 6,
+                            width: 28,
+                            height: 28,
+                            borderRadius: '50%',
+                            border: 'none',
+                            background: 'rgba(17, 24, 39, 0.78)',
+                            color: '#fff',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <Trash2 size={14} />
+                        </button>
                         <button
                           type="button"
                           onClick={() => handleSetPrimary(file.file_url)}

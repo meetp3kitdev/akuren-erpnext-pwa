@@ -135,7 +135,9 @@
     "uploadSuccess": "Photo(s) uploaded to ERPNext Item.",
     "setPrimary": "Set Primary",
     "primary": "Primary",
-    "primaryUpdated": "Primary part image updated."
+    "primaryUpdated": "Primary part image updated.",
+    "removePhoto": "Remove Photo",
+    "photoRemoved": "Photo removed."
   },
   "scan": {
     "title": "Barcode & QR Scanner",

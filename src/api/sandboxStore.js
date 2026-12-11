@@ -20,6 +20,7 @@ function emptyState() {
     binOverrides: {}, // { "item_code::warehouse": number }
     ledgerEntries: [], // Stock Ledger Entry rows created locally
     files: [], // Attached files saved as data URLs
+    deletedFiles: [], // { name, file_url, doctype, docname } deleted in sandbox
     counters: {}, // Auto-increment counters per doctype
   };
 }
@@ -342,8 +343,42 @@ export async function saveSandboxFile(doctype, docname, file) {
 
 export function mergeSandboxFiles(doctype, docname, remoteFiles = []) {
   const state = loadSandboxState();
-  const local = (state.files || []).filter(
-    (f) => f.attached_to_doctype === doctype && f.attached_to_name === docname
+  const deleted = (state.deletedFiles || []).filter(
+    (d) => d.doctype === doctype && d.docname === docname
   );
-  return [...local, ...remoteFiles];
+  const deletedNames = new Set(deleted.map((d) => d.name).filter(Boolean));
+  const deletedUrls = new Set(deleted.map((d) => d.file_url).filter(Boolean));
+
+  const filteredRemote = remoteFiles.filter(
+    (f) => !deletedNames.has(f.name) && !(f.file_url && deletedUrls.has(f.file_url))
+  );
+  const local = (state.files || []).filter(
+    (f) =>
+      f.attached_to_doctype === doctype &&
+      f.attached_to_name === docname &&
+      !deletedNames.has(f.name) &&
+      !(f.file_url && deletedUrls.has(f.file_url))
+  );
+  return [...local, ...filteredRemote];
+}
+
+export function deleteSandboxFile(doctype, docname, fileName, fileUrl = '') {
+  const state = loadSandboxState();
+  state.files = (state.files || []).filter((f) => {
+    if (f.attached_to_doctype !== doctype || f.attached_to_name !== docname) return true;
+    if (fileName && f.name === fileName) return false;
+    if (fileUrl && f.file_url === fileUrl) return false;
+    return true;
+  });
+
+  if (fileName && !String(fileName).startsWith('PWA-FILE-')) {
+    state.deletedFiles = state.deletedFiles || [];
+    state.deletedFiles.push({
+      name: fileName,
+      file_url: fileUrl || '',
+      doctype,
+      docname,
+    });
+  }
+  saveSandboxState(state);
 }
