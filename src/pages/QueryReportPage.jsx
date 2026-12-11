@@ -115,7 +115,7 @@ export default function QueryReportPage() {
   };
 
   return (
-    <AppShell title={reportName} subtitle={meta?.ref_doctype || 'ERPNext Query Report'} showBack>
+    <AppShell title={reportName} subtitle={meta?.ref_doctype || 'Query Report'} showBack>
       <div className="stack-md">
         {/* Filters */}
         <div className="erp-card erp-card-amber">

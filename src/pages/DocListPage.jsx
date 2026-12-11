@@ -145,7 +145,7 @@ export default function DocListPage() {
   const canLoadMore = !search.trim() && totalCount !== null && docs.length < totalCount;
 
   return (
-    <AppShell title={dtLabel} subtitle={meta?.module || 'ERPNext'}>
+    <AppShell title={dtLabel} subtitle={meta?.module || 'Akuren ERP'}>
       <div className="stack-md">
         <div className="erp-card erp-card-amber">
           <div className="row-between" style={{ marginBottom: 10, flexWrap: 'wrap' }}>

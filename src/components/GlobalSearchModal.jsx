@@ -138,7 +138,7 @@ export default function GlobalSearchModal({ isOpen, onClose }) {
         {itemHits.length > 0 && (
           <div style={{ marginBottom: 14 }}>
             <div className="sidebar-group-title" style={{ paddingLeft: 0 }}>
-              Parts / Items
+              Item
             </div>
             <div className="stack-sm">
               {itemHits.map((it) => (

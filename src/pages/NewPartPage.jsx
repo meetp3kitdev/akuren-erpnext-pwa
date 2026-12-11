@@ -288,7 +288,7 @@ export default function NewPartPage() {
             <div className="photo-grid">
               {photos.map((p, idx) => (
                 <div key={p.preview} className="photo-tile">
-                  <img src={p.preview} alt={`Part ${idx + 1}`} />
+                  <img src={p.preview} alt={`Item ${idx + 1}`} />
                   <button
                     type="button"
                     onClick={() => removePhoto(idx)}

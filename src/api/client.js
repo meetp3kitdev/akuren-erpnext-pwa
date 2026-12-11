@@ -158,7 +158,7 @@ export async function apiRequest(path, options = {}) {
   if (upperMethod !== 'GET' && upperMethod !== 'HEAD') {
     if (isSandboxMode() && !SANDBOX_ALLOWED_POST_PATHS.some((allowed) => path.startsWith(allowed))) {
       throw new ApiError(
-        `Blocked write (${upperMethod} ${path}) in PWA Sandbox Mode to protect live ERPNext.`,
+        `Blocked write (${upperMethod} ${path}) in PWA Sandbox Mode to protect live server.`,
         403,
         null
       );

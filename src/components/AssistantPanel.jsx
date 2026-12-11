@@ -134,19 +134,19 @@ export default function AssistantPanel({ isOpen, onClose }) {
             role: 'assistant',
             text:
               items.length > 0
-                ? `Matching parts for "${q}": ${items.map((i) => `${i.item_name} (${i.item_code})`).join(', ')}`
-                : `Active items in ERPNext: ${count ?? '—'}. Try asking "low stock", "sales orders", "work orders", or a part code.`,
+                ? `Matching items for "${q}": ${items.map((i) => `${i.item_name} (${i.item_code})`).join(', ')}`
+                : `Active items: ${count ?? '—'}. Try asking "low stock", "sales orders", "work orders", or an item code.`,
             action:
               items[0]
                 ? { label: `Open ${items[0].item_code}`, route: `/parts/${encodeURIComponent(items[0].item_code)}` }
-                : { label: 'Browse Parts', route: '/parts' },
+                : { label: 'Browse Item', route: '/parts' },
           },
         ]);
       }
     } catch (err) {
       setMessages((prev) => [
         ...prev,
-        { role: 'assistant', text: err?.message || 'Unable to query ERPNext right now.' },
+        { role: 'assistant', text: err?.message || 'Unable to query server right now.' },
       ]);
     } finally {
       setRunning(false);
@@ -156,7 +156,7 @@ export default function AssistantPanel({ isOpen, onClose }) {
   return (
     <aside
       className={`assistant-panel ${expanded ? 'expanded' : ''}`}
-      aria-label="ERPNext AI Assistant"
+      aria-label="AI Assistant"
     >
       <div className="assistant-header">
         <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-muted)' }}>
@@ -198,7 +198,7 @@ export default function AssistantPanel({ isOpen, onClose }) {
           <form onSubmit={handleSaveProvider} className="stack-sm">
             <strong style={{ fontSize: 15 }}>Connect {configuring.name}</strong>
             <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-              Key is stored only in this browser. Leave blank to use built-in ERPNext quick queries.
+              Key is stored only in this browser. Leave blank to use built-in quick queries.
             </div>
             <input
               type="password"
@@ -227,7 +227,7 @@ export default function AssistantPanel({ isOpen, onClose }) {
               </h2>
               <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
                 {selectedProvider
-                  ? `Connected to ${selectedProvider.name}. Ask about parts, stock, or orders.`
+                  ? `Connected to ${selectedProvider.name}. Ask about items, stock, or orders.`
                   : t('desk.connectProvider')}
               </div>
             </div>
@@ -323,7 +323,7 @@ export default function AssistantPanel({ isOpen, onClose }) {
                 )}
               </div>
             ))}
-            {running && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Checking ERPNext...</div>}
+            {running && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Checking...</div>}
           </div>
         )}
       </div>

@@ -385,7 +385,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
   return (
     <div className="desk-layout">
       {/* Left App Rail (Dock) — matches Frappe v16 screenshots */}
-      <aside className="app-rail" aria-label="ERPNext App Rail">
+      <aside className="app-rail" aria-label="App Rail">
         <button
           type="button"
           className="rail-logo-btn"
@@ -787,7 +787,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
                 type="button"
                 className="awesomebar-trigger"
                 onClick={() => setSearchOpen(true)}
-                aria-label="Search ERPNext"
+                aria-label="Search"
               >
                 <Search size={15} />
                 <span style={{ fontSize: 12.5 }}>{t('desk.searchPlaceholder')}</span>
@@ -1035,7 +1035,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
               </button>
             </div>
             <div className="stack-sm" style={{ fontSize: 13.5 }}>
-              <div><strong>Application:</strong> Akuren ERP (Frappe / ERPNext v16)</div>
+              <div><strong>Application:</strong> Akuren ERP (v16)</div>
               <div><strong>Client:</strong> Akuren Crane Manufacturing (3K IT Solutions)</div>
             </div>
           </div>

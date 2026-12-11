@@ -27,7 +27,7 @@ export default defineConfig(({ mode }) => {
         manifest: {
           name: 'Akuren ERP',
           short_name: 'Akuren ERP',
-          description: 'Full Mobile & Desk ERPNext PWA for Akuren Crane Manufacturing',
+          description: 'Full Mobile & Desk PWA for Akuren Crane Manufacturing',
           theme_color: '#9c2f2a',
           background_color: '#ffffff',
           display: 'standalone',

@@ -190,11 +190,11 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* Permitted ERPNext Modules */}
+        {/* Permitted Modules */}
         {moduleCards.length > 0 && (
           <div className="erp-card">
             <div className="section-header">
-              <h2 className="section-title">ERPNext Modules</h2>
+              <h2 className="section-title">Modules</h2>
             </div>
             <div className="grid-auto">
               {moduleCards.map((mod) => {

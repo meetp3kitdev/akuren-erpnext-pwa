@@ -19,7 +19,7 @@ const REPORT_TABS = [
   { id: 'so', label: 'Sales Orders' },
   { id: 'po', label: 'Purchase Orders' },
   { id: 'wo', label: 'Work Orders' },
-  { id: 'all', label: 'All ERPNext Reports' },
+  { id: 'all', label: 'All Reports' },
 ];
 
 export default function ReportsPage() {
