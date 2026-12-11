@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Search, X } from 'lucide-react';
 import { fetchItems } from '../api/items';
+import AkurenLoader from './AkurenLoader';
 
 export default function ItemPickerModal({ isOpen, onClose, onSelect }) {
   const { t } = useTranslation();
@@ -62,9 +63,7 @@ export default function ItemPickerModal({ isOpen, onClose, onSelect }) {
         </div>
 
         {loading ? (
-          <div className="center-state">
-            <div className="spinner" />
-          </div>
+          <AkurenLoader size="sm" />
         ) : items.length === 0 ? (
           <div className="center-state">{t('common.noRecords')}</div>
         ) : (

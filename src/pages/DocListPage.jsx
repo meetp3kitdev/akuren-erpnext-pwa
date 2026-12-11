@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
 import AppShell from '../components/AppShell';
+import AkurenLoader from '../components/AkurenLoader';
 import { deleteDoc, getDocCount, getDocTypeMeta, listDocs, pickListFields } from '../api/doctype';
 import { docStatusBadge } from '../utils/formatters';
 import { translateErpLabel } from '../utils/erpLabels';
@@ -218,10 +219,7 @@ export default function DocListPage() {
         {error && <div className="banner banner-danger">{error}</div>}
 
         {loading ? (
-          <div className="center-state">
-            <div className="spinner" />
-            <span>{t('common.loading')}</span>
-          </div>
+          <AkurenLoader size="md" label={t('common.loading')} />
         ) : docs.length === 0 ? (
           <div className="erp-card center-state">
             <span>{t('common.noRecords')}</span>

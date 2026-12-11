@@ -20,6 +20,7 @@ import {
   Users,
 } from 'lucide-react';
 import AppShell from '../components/AppShell';
+import AkurenLoader from '../components/AkurenLoader';
 import { fetchTotalItemCount } from '../api/items';
 import { fetchLowStockItems, fetchRecentStockEntries } from '../api/stock';
 import { listDocs } from '../api/doctype';
@@ -282,9 +283,7 @@ export default function DashboardPage() {
           </div>
 
           {loading ? (
-            <div className="center-state">
-              <div className="spinner" />
-            </div>
+            <AkurenLoader size="md" label={t('common.loading')} />
           ) : recentEntries.length === 0 ? (
             <div className="center-state" style={{ padding: 20 }}>
               {t('common.noRecords')}

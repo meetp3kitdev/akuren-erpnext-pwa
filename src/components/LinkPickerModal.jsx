@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { searchLinkOptions } from '../api/doctype';
+import AkurenLoader from './AkurenLoader';
 
 export default function LinkPickerModal({ isOpen, targetDoctype, label, onClose, onSelect }) {
   const [txt, setTxt] = useState('');
@@ -63,9 +64,7 @@ export default function LinkPickerModal({ isOpen, targetDoctype, label, onClose,
         </div>
 
         {loading ? (
-          <div className="center-state">
-            <div className="spinner" />
-          </div>
+          <AkurenLoader size="sm" />
         ) : options.length === 0 ? (
           <div className="center-state">No {targetDoctype} found</div>
         ) : (

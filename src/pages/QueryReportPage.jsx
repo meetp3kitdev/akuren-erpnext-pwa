@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Download, Play } from 'lucide-react';
 import AppShell from '../components/AppShell';
+import AkurenLoader from '../components/AkurenLoader';
 import { getReportMeta, runQueryReport } from '../api/reports';
 import { useAuth } from '../hooks/useAuth';
 import { getTodayIso } from '../utils/formatters';
@@ -156,10 +157,7 @@ export default function QueryReportPage() {
         {error && <div className="banner banner-danger">{error}</div>}
 
         {loading ? (
-          <div className="center-state">
-            <div className="spinner" />
-            <span>Running {reportName}...</span>
-          </div>
+          <AkurenLoader size="md" label={`Running ${reportName}...`} />
         ) : rows.length === 0 ? (
           <div className="erp-card center-state">No data returned for selected filters.</div>
         ) : (

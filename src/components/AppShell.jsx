@@ -78,6 +78,7 @@ import MySettingsModal from './MySettingsModal';
 import ManageSidebarModal from './ManageSidebarModal';
 import AssistantPanel from './AssistantPanel';
 import InstallShareModal from './InstallShareModal';
+import { AkurenLogoMark } from './AkurenLoader';
 
 const LANGUAGES = [
   { code: 'en', label: 'EN' },
@@ -182,7 +183,14 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
   const [aboutModal, setAboutModal] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [installShareOpen, setInstallShareOpen] = useState(false);
+  const [networkBusy, setNetworkBusy] = useState(false);
   const { isIos, isStandalone, bannerDismissed, dismissBanner } = usePwaInstall();
+
+  useEffect(() => {
+    const onNet = (e) => setNetworkBusy(Boolean(e?.detail?.busy));
+    window.addEventListener('akuren:network', onNet);
+    return () => window.removeEventListener('akuren:network', onNet);
+  }, []);
 
   const [liveWorkspaces, setLiveWorkspaces] = useState([]);
   const [notifications, setNotifications] = useState([]);
@@ -351,13 +359,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
           onClick={() => navigate('/all-apps')}
           title="All Apps — Akuren ERP"
         >
-          <img
-            src="/icons/akuren-logo.png"
-            onError={(e) => {
-              e.currentTarget.src = '/icons/akuren-icon.svg';
-            }}
-            alt="Akuren"
-          />
+          <AkurenLogoMark size={38} active={networkBusy} alt="Akuren ERP" />
         </button>
 
         {prefs.preferences.showSearchBar && (
@@ -711,6 +713,16 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
               aria-label="Open menu"
             >
               <Menu size={18} />
+            </button>
+
+            <button
+              type="button"
+              className="mobile-only mobile-brand-btn"
+              onClick={() => navigate('/')}
+              aria-label="Akuren ERP"
+              title="Akuren ERP"
+            >
+              <AkurenLogoMark size={34} active={networkBusy} alt="Akuren ERP" />
             </button>
 
             {showBack && (

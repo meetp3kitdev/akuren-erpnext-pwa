@@ -13,6 +13,15 @@ const SANDBOX_ALLOWED_POST_PATHS = [
 ];
 
 let cachedCsrfToken = null;
+let activeRequests = 0;
+
+function emitNetworkState() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('akuren:network', { detail: { busy: activeRequests > 0, count: activeRequests } })
+    );
+  }
+}
 
 export function buildApiUrl(path) {
   if (!path) return API_BASE || '/';
@@ -160,38 +169,46 @@ export async function apiRequest(path, options = {}) {
     }
   }
 
-  const res = await fetch(url, {
-    method: upperMethod,
-    credentials: 'include',
-    cache: 'no-store',
-    headers: finalHeaders,
-    body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
-  });
+  activeRequests += 1;
+  emitNetworkState();
 
-  const contentType = res.headers.get('content-type') || '';
-  const data = contentType.includes('application/json')
-    ? await res.json().catch(() => null)
-    : await res.text().catch(() => null);
+  try {
+    const res = await fetch(url, {
+      method: upperMethod,
+      credentials: 'include',
+      cache: 'no-store',
+      headers: finalHeaders,
+      body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
+    });
 
-  if (!res.ok) {
-    const isCsrfError =
-      !_retriedCsrf &&
-      upperMethod !== 'GET' &&
-      (res.status === 400 || res.status === 403) &&
-      JSON.stringify(data || '').toLowerCase().includes('csrf');
+    const contentType = res.headers.get('content-type') || '';
+    const data = contentType.includes('application/json')
+      ? await res.json().catch(() => null)
+      : await res.text().catch(() => null);
 
-    if (isCsrfError) {
-      await ensureCsrfToken(true);
-      return apiRequest(path, { ...options, _retriedCsrf: true });
+    if (!res.ok) {
+      const isCsrfError =
+        !_retriedCsrf &&
+        upperMethod !== 'GET' &&
+        (res.status === 400 || res.status === 403) &&
+        JSON.stringify(data || '').toLowerCase().includes('csrf');
+
+      if (isCsrfError) {
+        await ensureCsrfToken(true);
+        return apiRequest(path, { ...options, _retriedCsrf: true });
+      }
+
+      if (res.status === 401 && !skipAuthEvent) {
+        window.dispatchEvent(new CustomEvent('akuren:unauthorized'));
+      }
+
+      const msg = extractFrappeError(data, `HTTP ${res.status}`);
+      throw new ApiError(msg, res.status, data);
     }
 
-    if (res.status === 401 && !skipAuthEvent) {
-      window.dispatchEvent(new CustomEvent('akuren:unauthorized'));
-    }
-
-    const msg = extractFrappeError(data, `HTTP ${res.status}`);
-    throw new ApiError(msg, res.status, data);
+    return data;
+  } finally {
+    activeRequests = Math.max(0, activeRequests - 1);
+    emitNetworkState();
   }
-
-  return data;
 }

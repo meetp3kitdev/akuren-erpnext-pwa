@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom';
 import { Camera, Check, Image as ImageIcon, MessageSquare, Plus, Printer, Save, Search, Send, Trash2, XCircle } from 'lucide-react';
 import AppShell from '../components/AppShell';
+import AkurenLoader from '../components/AkurenLoader';
 import LinkPickerModal from '../components/LinkPickerModal';
 import {
   cancelDoc,
@@ -466,9 +467,7 @@ export default function DocFormPage({ isSingleMode = false }) {
       showBack
     >
       {loading ? (
-        <div className="center-state">
-          <div className="spinner" />
-        </div>
+        <AkurenLoader size="md" label={localizedDoctype} />
       ) : (
         <div className="stack-md">
           {error && <div className="banner banner-danger">{error}</div>}

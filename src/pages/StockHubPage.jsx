@@ -8,6 +8,7 @@ import {
   ClipboardCheck,
 } from 'lucide-react';
 import AppShell from '../components/AppShell';
+import AkurenLoader from '../components/AkurenLoader';
 import { fetchRecentStockEntries } from '../api/stock';
 import { docStatusBadge, formatCurrency } from '../utils/formatters';
 import { useAuth } from '../hooks/useAuth';
@@ -107,9 +108,7 @@ export default function StockHubPage() {
           {error && <div className="banner banner-danger">{error}</div>}
 
           {loading ? (
-            <div className="center-state">
-              <div className="spinner" />
-            </div>
+            <AkurenLoader size="md" label={t('common.loading')} />
           ) : entries.length === 0 ? (
             <div className="center-state">{t('common.noRecords')}</div>
           ) : (

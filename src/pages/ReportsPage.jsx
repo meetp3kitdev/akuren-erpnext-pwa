@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import AppShell from '../components/AppShell';
+import AkurenLoader from '../components/AkurenLoader';
 import { fetchWarehouseBins, fetchWarehouses } from '../api/warehouses';
 import { fetchLowStockItems, fetchStockLedger } from '../api/stock';
 import { listDocs } from '../api/doctype';
@@ -135,9 +136,7 @@ export default function ReportsPage() {
         {error && <div className="banner banner-danger">{error}</div>}
 
         {loading ? (
-          <div className="center-state">
-            <div className="spinner" />
-          </div>
+          <AkurenLoader size="md" label={t('common.loading')} />
         ) : rows.length === 0 ? (
           <div className="erp-card center-state">{t('common.noRecords')}</div>
         ) : (

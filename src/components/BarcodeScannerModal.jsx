@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { useTranslation } from 'react-i18next';
 import { Camera, ImagePlus, Keyboard, RefreshCw, ShieldAlert, X } from 'lucide-react';
+import AkurenLoader from './AkurenLoader';
 
 export default function BarcodeScannerModal({ isOpen, onClose, onDetected, title }) {
   const { t } = useTranslation();
@@ -210,7 +211,7 @@ export default function BarcodeScannerModal({ isOpen, onClose, onDetected, title
           <div id={scannerId} style={{ width: '100%' }} />
           {!scanning && !cameraError && (
             <div className="center-state" style={{ color: '#D1D5DB', minHeight: 220 }}>
-              <div className="spinner" />
+              <AkurenLoader size="sm" inline />
               <span>{t('scan.startingCamera')}</span>
             </div>
           )}

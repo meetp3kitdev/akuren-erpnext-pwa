@@ -4,6 +4,7 @@ import { Bell, Box, Search } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import GlobalSearchModal from '../components/GlobalSearchModal';
 import MySettingsModal from '../components/MySettingsModal';
+import { AkurenLogoMark } from '../components/AkurenLoader';
 
 export default function AllAppsPage() {
   const { user } = useAuth();
@@ -19,9 +20,10 @@ export default function AllAppsPage() {
         <button
           type="button"
           onClick={() => navigate('/')}
-          style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+          style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}
         >
-          <img src="/icons/akuren-icon.png" alt="Akuren" style={{ width: 28, height: 28, borderRadius: 6 }} />
+          <AkurenLogoMark size={32} />
+          <strong style={{ fontSize: 14 }}>Akuren ERP</strong>
         </button>
 
         <button
@@ -76,9 +78,9 @@ export default function AllAppsPage() {
         >
           <div
             style={{
-              width: 72,
-              height: 72,
-              borderRadius: 18,
+              width: 78,
+              height: 78,
+              borderRadius: 20,
               border: '1px solid var(--border-color)',
               background: '#fff',
               display: 'flex',
@@ -87,7 +89,7 @@ export default function AllAppsPage() {
               boxShadow: 'var(--shadow-card)',
             }}
           >
-            <img src="/icons/akuren-logo.png" alt="Akuren ERP" style={{ width: 52, height: 52, objectFit: 'contain' }} />
+            <AkurenLogoMark size={62} />
           </div>
           <strong style={{ fontSize: 14 }}>Akuren ERP</strong>
         </button>

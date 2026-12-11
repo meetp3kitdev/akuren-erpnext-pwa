@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, BarChart3, FileText, FolderOpen, RefreshCw, Zap } from 'lucide-react';
 import AppShell from '../components/AppShell';
+import AkurenLoader from '../components/AkurenLoader';
 import { deskRouteForLink, fetchWorkspacePage } from '../api/workspace';
 import { listDocs } from '../api/doctype';
 import { ERP_MODULES } from '../config/erpModules';
@@ -146,9 +147,7 @@ export default function WorkspacePage() {
         {error && <div className="banner banner-danger">{error}</div>}
 
         {loading ? (
-          <div className="center-state">
-            <div className="spinner" />
-          </div>
+          <AkurenLoader size="md" label={title} />
         ) : data ? (
           <>
             {data.shortcuts?.length > 0 && (

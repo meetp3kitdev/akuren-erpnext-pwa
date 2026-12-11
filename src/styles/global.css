@@ -118,13 +118,13 @@ textarea {
 }
 
 .rail-logo-btn {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   flex-shrink: 0;
-  border-radius: 10px;
-  border: 1px solid var(--border-color);
-  background: #ffffff;
-  padding: 4px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  padding: 0;
   cursor: pointer;
   margin-bottom: 6px;
   display: flex;
@@ -132,10 +132,78 @@ textarea {
   justify-content: center;
 }
 
-.rail-logo-btn img {
+.mobile-brand-btn {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Sharp Akuren Logo Mark & Integrated Orbital Loader */
+.akuren-crisp-img {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  display: block;
+  image-rendering: -webkit-optimize-contrast;
+}
+
+.akuren-mark {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.akuren-mark-orbit {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    rgba(230, 155, 0, 0.25) 0deg,
+    rgba(230, 155, 0, 0.55) 180deg,
+    rgba(156, 47, 42, 0.4) 360deg
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 1.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 1.5px));
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.akuren-mark.is-active .akuren-mark-orbit {
+  background: conic-gradient(
+    from 0deg,
+    transparent 35deg,
+    rgba(230, 155, 0, 0.45) 140deg,
+    #9c2f2a 290deg,
+    #e69b00 360deg
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  animation: spin 0.95s linear infinite;
+}
+
+.akuren-mark-inner {
+  position: relative;
+  z-index: 1;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1px solid var(--border-color);
+  box-shadow: 0 2px 8px rgba(156, 47, 42, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
 }
 
 .rail-item {
@@ -710,13 +778,38 @@ textarea {
   box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
 }
 
+.login-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.login-brand-meta {
+  min-width: 0;
+}
+
+.login-brand-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--akuren-maroon);
+  letter-spacing: -0.01em;
+}
+
+.login-brand-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
 .login-crest {
-  width: 46px;
-  height: 46px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
-  object-fit: cover;
+  object-fit: contain;
+  padding: 4px;
   margin-bottom: 14px;
-  border: 1px solid var(--border-color);
+  border: 1.5px solid rgba(230, 155, 0, 0.45);
   background: #ffffff;
 }
 
@@ -858,19 +951,166 @@ textarea {
   background: var(--bg-subtle);
 }
 
-/* Spinner */
+/* Akuren Animated Brand Loader & Spinner */
 .spinner {
   width: 24px;
   height: 24px;
-  border: 3px solid var(--border-color);
-  border-top-color: var(--akuren-maroon);
   border-radius: 50%;
-  animation: spin 0.7s linear infinite;
+  background: conic-gradient(from 0deg, transparent 40deg, rgba(230, 155, 0, 0.45) 160deg, var(--akuren-maroon) 320deg, var(--akuren-amber) 360deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  animation: spin 0.75s linear infinite;
+}
+
+.akuren-splash-screen {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--bg-desk);
+}
+
+.akuren-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.akuren-loader--inline {
+  gap: 0;
+}
+
+.akuren-loader-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.akuren-loader-halo {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(230, 155, 0, 0.22) 0%, rgba(156, 47, 42, 0.08) 55%, transparent 72%);
+  animation: akurenHaloPulse 1.8s ease-in-out infinite;
+}
+
+.akuren-loader-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 35deg,
+    rgba(230, 155, 0, 0.4) 140deg,
+    var(--akuren-maroon) 295deg,
+    var(--akuren-amber) 360deg
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 2.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 2.5px));
+  animation: spin 1.05s linear infinite;
+}
+
+.akuren-loader-ring-inner {
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(230, 155, 0, 0.65);
+  animation: akurenSpinReverse 3.2s linear infinite;
+}
+
+.akuren-loader-crest {
+  position: relative;
+  z-index: 1;
+  width: calc(100% - 16px);
+  height: calc(100% - 16px);
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1px solid var(--border-color);
+  box-shadow: 0 6px 18px rgba(156, 47, 42, 0.14);
+  padding: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  animation: akurenBreathe 1.8s ease-in-out infinite;
+}
+
+.akuren-loader-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.akuren-loader-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: 0.02em;
+}
+
+.akuren-loader-bar {
+  width: 112px;
+  height: 3.5px;
+  border-radius: 999px;
+  background: var(--border-color);
+  overflow: hidden;
+  position: relative;
+}
+
+.akuren-loader-bar-fill {
+  position: absolute;
+  inset: 0;
+  width: 46%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--akuren-maroon), var(--akuren-amber));
+  animation: akurenBarSlide 1.2s ease-in-out infinite;
 }
 
 @keyframes spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@keyframes akurenSpinReverse {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes akurenHaloPulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes akurenBreathe {
+  0%,
+  100% {
+    transform: scale(0.97);
+  }
+  50% {
+    transform: scale(1.02);
+  }
+}
+
+@keyframes akurenBarSlide {
+  0% {
+    transform: translateX(-115%);
+  }
+  100% {
+    transform: translateX(245%);
   }
 }
 

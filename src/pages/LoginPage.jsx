@@ -6,6 +6,7 @@ import { useAuth } from '../hooks/useAuth';
 import { sendEmailLoginLink } from '../api/auth';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import InstallShareModal from '../components/InstallShareModal';
+import { AkurenLogoMark } from '../components/AkurenLoader';
 
 const LANGUAGES = [
   { code: 'en', label: 'English' },
@@ -89,14 +90,13 @@ export default function LoginPage() {
       </div>
 
       <div className="login-card">
-        <img
-          src="/icons/akuren-logo.png"
-          onError={(e) => {
-            e.currentTarget.src = '/icons/akuren-icon.svg';
-          }}
-          alt="Akuren Crane Manufacturing"
-          className="login-crest"
-        />
+        <div className="login-brand-row">
+          <AkurenLogoMark size={64} active={submitting || sendingLink} alt="Akuren Crane Manufacturing" />
+          <div className="login-brand-meta">
+            <div className="login-brand-title">Akuren ERP</div>
+            <div className="login-brand-sub">Akuren Crane Manufacturing</div>
+          </div>
+        </div>
 
         <h1 className="login-title">{t('auth.signIn')}</h1>
         <p className="login-subtitle">{t('auth.welcomeSubtitle')}</p>

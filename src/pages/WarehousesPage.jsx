@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Boxes, Search } from 'lucide-react';
 import AppShell from '../components/AppShell';
+import AkurenLoader from '../components/AkurenLoader';
 import { fetchWarehouseBins, fetchWarehouses } from '../api/warehouses';
 import { formatQty } from '../utils/formatters';
 import { useLiveSync } from '../hooks/useLiveSync';
@@ -81,9 +82,7 @@ export default function WarehousesPage() {
         {error && <div className="banner banner-danger">{error}</div>}
 
         {loading ? (
-          <div className="center-state">
-            <div className="spinner" />
-          </div>
+          <AkurenLoader size="md" label={t('common.loading')} />
         ) : filteredBins.length === 0 ? (
           <div className="erp-card center-state">
             <Boxes size={30} />

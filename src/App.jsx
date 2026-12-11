@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import { PreferencesProvider } from './hooks/useUserPreferences';
+import AkurenLoader from './components/AkurenLoader';
 import LoginPage from './pages/LoginPage';
 import AllAppsPage from './pages/AllAppsPage';
 import DashboardPage from './pages/DashboardPage';
@@ -24,11 +25,7 @@ import MoreSettingsPage from './pages/MoreSettingsPage';
 function ProtectedRoute({ children }) {
   const { isAuthenticated, loading } = useAuth();
   if (loading) {
-    return (
-      <div className="center-state" style={{ minHeight: '100dvh' }}>
-        <div className="spinner" />
-      </div>
-    );
+    return <AkurenLoader size="lg" fullScreen label="Akuren ERP" />;
   }
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
@@ -39,11 +36,7 @@ function ProtectedRoute({ children }) {
 function PublicOnlyRoute({ children }) {
   const { isAuthenticated, loading } = useAuth();
   if (loading) {
-    return (
-      <div className="center-state" style={{ minHeight: '100dvh' }}>
-        <div className="spinner" />
-      </div>
-    );
+    return <AkurenLoader size="lg" fullScreen label="Akuren ERP" />;
   }
   if (isAuthenticated) {
     return <Navigate to="/" replace />;

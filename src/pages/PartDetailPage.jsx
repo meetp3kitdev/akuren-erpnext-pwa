@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import AppShell from '../components/AppShell';
+import AkurenLoader from '../components/AkurenLoader';
 import {
   deleteItemPhoto,
   fetchItemAttachments,
@@ -170,9 +171,7 @@ export default function PartDetailPage() {
   return (
     <AppShell title={item?.item_name || decodedCode} subtitle={decodedCode} showBack>
       {loading ? (
-        <div className="center-state">
-          <div className="spinner" />
-        </div>
+        <AkurenLoader size="md" label={decodedCode} />
       ) : error && !item ? (
         <div className="banner banner-danger">{error}</div>
       ) : item ? (

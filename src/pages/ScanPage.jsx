@@ -11,6 +11,7 @@ import {
   Search,
 } from 'lucide-react';
 import AppShell from '../components/AppShell';
+import AkurenLoader from '../components/AkurenLoader';
 import BarcodeScannerModal from '../components/BarcodeScannerModal';
 import { fetchItemBins, lookupItemByBarcode } from '../api/items';
 import { resolveFileUrl } from '../api/client';
@@ -109,12 +110,7 @@ export default function ScanPage() {
           </form>
         </div>
 
-        {searching && (
-          <div className="center-state">
-            <div className="spinner" />
-            <span>{t('common.loading')}</span>
-          </div>
-        )}
+        {searching && <AkurenLoader size="md" label={t('common.loading')} />}
 
         {error && <div className="banner banner-danger">{error}</div>}
 
