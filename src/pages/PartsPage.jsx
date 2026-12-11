@@ -4,8 +4,15 @@ import { useTranslation } from 'react-i18next';
 import { Package, Plus, QrCode, Search } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import BarcodeScannerModal from '../components/BarcodeScannerModal';
-import { fetchItemGroups, fetchItems, lookupItemByBarcode } from '../api/items';
+import {
+  fetchItemGroups,
+  fetchItems,
+  fetchTotalItemCount,
+  lookupItemByBarcode,
+} from '../api/items';
 import { resolveFileUrl } from '../api/client';
+
+const PAGE_SIZES = [50, 100, 500, 2500];
 
 export default function PartsPage() {
   const { t } = useTranslation();
@@ -15,14 +22,16 @@ export default function PartsPage() {
   const [selectedGroup, setSelectedGroup] = useState('ALL');
   const [groups, setGroups] = useState([]);
   const [items, setItems] = useState([]);
+  const [totalCount, setTotalCount] = useState(null);
+  const [pageSize, setPageSize] = useState(100);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [scannerOpen, setScannerOpen] = useState(false);
 
   useEffect(() => {
-    fetchItemGroups()
-      .then((list) => setGroups(list))
-      .catch(() => setGroups([]));
+    fetchItemGroups().then(setGroups).catch(() => setGroups([]));
+    fetchTotalItemCount().then(setTotalCount).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -34,7 +43,8 @@ export default function PartsPage() {
         const list = await fetchItems({
           search,
           itemGroup: selectedGroup,
-          limit: 50,
+          start: 0,
+          limit: pageSize,
         });
         if (active) setItems(list);
       } catch (err) {
@@ -47,7 +57,27 @@ export default function PartsPage() {
       active = false;
       clearTimeout(timer);
     };
-  }, [search, selectedGroup, t]);
+  }, [search, selectedGroup, pageSize, t]);
+
+  const handleLoadMore = async () => {
+    setLoadingMore(true);
+    try {
+      const more = await fetchItems({
+        search,
+        itemGroup: selectedGroup,
+        start: items.length,
+        limit: pageSize,
+      });
+      setItems((prev) => {
+        const seen = new Set(prev.map((p) => p.item_code));
+        return [...prev, ...more.filter((m) => !seen.has(m.item_code))];
+      });
+    } catch (err) {
+      setError(err?.message || t('common.loadError'));
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const handleBarcodeDetected = async (code) => {
     setScannerOpen(false);
@@ -58,14 +88,22 @@ export default function PartsPage() {
         navigate(`/parts/${encodeURIComponent(matched.item_code)}`);
       }
     } catch {
-      // Keep search text populated so user sees filtered results
+      // Keep search text populated
     }
   };
 
+  const canLoadMore =
+    !search.trim() &&
+    selectedGroup === 'ALL' &&
+    totalCount !== null &&
+    items.length < totalCount;
+
   return (
-    <AppShell title={t('parts.title')}>
+    <AppShell
+      title={t('parts.title')}
+      subtitle={totalCount !== null ? `${items.length} of ${totalCount}` : undefined}
+    >
       <div className="stack-md">
-        {/* Search + Scan + Create Bar */}
         <div className="erp-card">
           <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
             <div className="input-with-icon" style={{ flex: 1 }}>
@@ -102,7 +140,7 @@ export default function PartsPage() {
             </button>
           </div>
 
-          <div className="chip-row">
+          <div className="chip-row" style={{ marginBottom: 8 }}>
             <button
               type="button"
               className={`chip ${selectedGroup === 'ALL' ? 'active' : ''}`}
@@ -120,6 +158,27 @@ export default function PartsPage() {
                 {grp.name}
               </button>
             ))}
+          </div>
+
+          <div className="row-between" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+            <span>
+              {totalCount !== null
+                ? `${items.length} / ${totalCount} ${t('nav.parts')}`
+                : `${items.length} ${t('nav.parts')}`}
+            </span>
+            <div style={{ display: 'flex', gap: 4 }}>
+              {PAGE_SIZES.map((sz) => (
+                <button
+                  key={sz}
+                  type="button"
+                  className={`chip ${pageSize === sz ? 'active' : ''}`}
+                  style={{ minHeight: 26, padding: '0 8px', fontSize: 11.5 }}
+                  onClick={() => setPageSize(sz)}
+                >
+                  {sz}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -215,6 +274,17 @@ export default function PartsPage() {
                 </div>
               </button>
             ))}
+
+            {canLoadMore && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-block"
+                disabled={loadingMore}
+                onClick={handleLoadMore}
+              >
+                {loadingMore ? t('common.loading') : `${t('common.loadMore')} (${items.length}/${totalCount})`}
+              </button>
+            )}
           </div>
         )}
       </div>

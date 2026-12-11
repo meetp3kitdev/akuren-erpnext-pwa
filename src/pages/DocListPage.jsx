@@ -2,8 +2,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
 import AppShell from '../components/AppShell';
-import { deleteDoc, getDocTypeMeta, listDocs, pickListFields } from '../api/doctype';
+import { deleteDoc, getDocCount, getDocTypeMeta, listDocs, pickListFields } from '../api/doctype';
 import { docStatusBadge } from '../utils/formatters';
+import { translateErpLabel } from '../utils/erpLabels';
 import { useTranslation } from 'react-i18next';
 import { useUserPreferences } from '../hooks/useUserPreferences';
 
@@ -12,20 +13,34 @@ const PAGE_SIZES = [20, 100, 500, 2500];
 export default function DocListPage() {
   const { doctype: rawDoctype } = useParams();
   const doctype = decodeURIComponent(rawDoctype || '');
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { prefs, updateSection } = useUserPreferences();
   const navigate = useNavigate();
 
   const [meta, setMeta] = useState(null);
   const [fields, setFields] = useState(['name', 'modified']);
   const [docs, setDocs] = useState([]);
+  const [totalCount, setTotalCount] = useState(null);
   const [search, setSearch] = useState('');
   const [docstatusFilter, setDocstatusFilter] = useState('ALL');
   const [selectedNames, setSelectedNames] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
 
   const pageSize = prefs.lists.pageSize || 20;
+  const dtLabel = translateErpLabel(doctype, i18n.language);
+
+  const buildFilters = useCallback(
+    (dtMeta) => {
+      const filters = [];
+      if (dtMeta?.is_submittable && docstatusFilter !== 'ALL') {
+        filters.push(['docstatus', '=', Number(docstatusFilter)]);
+      }
+      return filters;
+    },
+    [docstatusFilter]
+  );
 
   const loadList = useCallback(async () => {
     setLoading(true);
@@ -41,31 +56,54 @@ export default function DocListPage() {
 
       const listFields = pickListFields(dtMeta);
       setFields(listFields);
+      const filters = buildFilters(dtMeta);
 
-      const filters = [];
-      if (dtMeta?.is_submittable && docstatusFilter !== 'ALL') {
-        filters.push(['docstatus', '=', Number(docstatusFilter)]);
-      }
-
-      const rows = await listDocs(doctype, {
-        fields: listFields,
-        search,
-        filters,
-        limit: pageSize,
-      });
+      const [rows, count] = await Promise.all([
+        listDocs(doctype, {
+          fields: listFields,
+          search,
+          filters,
+          start: 0,
+          limit: pageSize,
+        }),
+        getDocCount(doctype, filters),
+      ]);
       setDocs(rows);
+      setTotalCount(count);
       setSelectedNames([]);
     } catch (err) {
       setError(err?.message || `Unable to load ${doctype}`);
     } finally {
       setLoading(false);
     }
-  }, [doctype, search, docstatusFilter, pageSize, navigate]);
+  }, [doctype, search, pageSize, buildFilters, navigate]);
 
   useEffect(() => {
     const timer = setTimeout(loadList, 180);
     return () => clearTimeout(timer);
   }, [loadList]);
+
+  const handleLoadMore = async () => {
+    setLoadingMore(true);
+    try {
+      const filters = buildFilters(meta);
+      const more = await listDocs(doctype, {
+        fields,
+        search,
+        filters,
+        start: docs.length,
+        limit: pageSize,
+      });
+      setDocs((prev) => {
+        const seen = new Set(prev.map((r) => r.name));
+        return [...prev, ...more.filter((m) => !seen.has(m.name))];
+      });
+    } catch (err) {
+      setError(err?.message || t('common.loadError'));
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const titleField = meta?.title_field;
 
@@ -93,33 +131,34 @@ export default function DocListPage() {
     (f) => !['name', 'modified', 'docstatus', 'status', titleField].includes(f)
   );
 
+  const canLoadMore = !search.trim() && totalCount !== null && docs.length < totalCount;
+
   return (
-    <AppShell title={doctype} subtitle={meta?.module || 'ERPNext List View'}>
+    <AppShell title={dtLabel} subtitle={meta?.module || 'ERPNext'}>
       <div className="stack-md">
-        {/* Frappe v16 List Toolbar */}
         <div className="erp-card erp-card-amber">
           <div className="row-between" style={{ marginBottom: 10, flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <strong style={{ fontSize: 16 }}>{doctype}</strong>
+              <strong style={{ fontSize: 16 }}>{dtLabel}</strong>
               {prefs.lists.showViewSwitcher && (
-                <span className="badge badge-neutral">List View</span>
+                <span className="badge badge-neutral">{t('desk.listView')}</span>
               )}
               <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                {docs.length} of {docs.length}
+                {totalCount !== null ? `${docs.length} / ${totalCount}` : docs.length}
               </span>
             </div>
 
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               {selectedNames.length > 0 && (
                 <button type="button" className="btn btn-danger btn-sm" onClick={handleBulkDelete}>
-                  <Trash2 size={14} /> Delete ({selectedNames.length})
+                  <Trash2 size={14} /> {t('common.delete')} ({selectedNames.length})
                 </button>
               )}
               <button
                 type="button"
                 className="icon-btn"
                 onClick={loadList}
-                title="Refresh"
+                title={t('common.refresh')}
               >
                 <RefreshCw size={16} />
               </button>
@@ -129,7 +168,9 @@ export default function DocListPage() {
                 onClick={() => navigate(`/doctype/${encodeURIComponent(doctype)}/new`)}
               >
                 <Plus size={16} />
-                <span>Add {doctype}</span>
+                <span>
+                  {t('common.add')} {dtLabel}
+                </span>
               </button>
             </div>
           </div>
@@ -139,7 +180,7 @@ export default function DocListPage() {
               <input
                 type="text"
                 className="form-input"
-                placeholder={`Filter ${doctype} by ID or text...`}
+                placeholder={`${t('desk.searchPlaceholder')} ${dtLabel}`}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 style={{ paddingRight: 38, minHeight: 38 }}
@@ -153,10 +194,10 @@ export default function DocListPage() {
           {meta?.is_submittable ? (
             <div className="chip-row">
               {[
-                { val: 'ALL', label: 'All' },
-                { val: '0', label: 'Draft' },
-                { val: '1', label: 'Submitted' },
-                { val: '2', label: 'Cancelled' },
+                { val: 'ALL', label: t('common.all') },
+                { val: '0', label: t('status.draft') },
+                { val: '1', label: t('status.submitted') },
+                { val: '2', label: t('status.cancelled') },
               ].map((opt) => (
                 <button
                   key={opt.val}
@@ -176,17 +217,17 @@ export default function DocListPage() {
         {loading ? (
           <div className="center-state">
             <div className="spinner" />
-            <span>Loading {doctype}...</span>
+            <span>{t('common.loading')}</span>
           </div>
         ) : docs.length === 0 ? (
           <div className="erp-card center-state">
-            <span>No {doctype} records found.</span>
+            <span>{t('common.noRecords')}</span>
             <button
               type="button"
               className="btn btn-primary btn-sm"
               onClick={() => navigate(`/doctype/${encodeURIComponent(doctype)}/new`)}
             >
-              <Plus size={15} /> Add {doctype}
+              <Plus size={15} /> {t('common.add')} {dtLabel}
             </button>
           </div>
         ) : (
@@ -278,8 +319,7 @@ export default function DocListPage() {
           </div>
         )}
 
-        {/* Frappe Page-Size Selector (20 | 100 | 500 | 2500) */}
-        <div className="erp-card" style={{ padding: '8px 12px' }}>
+        <div className="erp-card row-between" style={{ padding: '8px 12px', flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
             {PAGE_SIZES.map((sz) => (
               <button
@@ -293,6 +333,19 @@ export default function DocListPage() {
               </button>
             ))}
           </div>
+
+          {canLoadMore && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={loadingMore}
+              onClick={handleLoadMore}
+            >
+              {loadingMore
+                ? t('common.loading')
+                : `${t('common.loadMore')} (${docs.length}/${totalCount})`}
+            </button>
+          )}
         </div>
       </div>
     </AppShell>

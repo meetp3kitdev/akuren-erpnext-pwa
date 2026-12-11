@@ -28,7 +28,7 @@ export async function runQueryReport(reportName, filters = {}) {
   };
 }
 
-export async function listAvailableReports(search = '', limit = 50) {
+export async function listAvailableReports(search = '', limit = 500) {
   const params = {
     fields: JSON.stringify(['name', 'report_name', 'ref_doctype', 'report_type', 'module']),
     filters: JSON.stringify([['disabled', '=', 0]]),

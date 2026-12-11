@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   Bot,
   ChevronRight,
@@ -34,6 +35,7 @@ function getGreeting() {
 export default function AssistantPanel({ isOpen, onClose }) {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   const [selectedProvider, setSelectedProvider] = useState(() => {
     try {
@@ -226,14 +228,14 @@ export default function AssistantPanel({ isOpen, onClose }) {
               <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
                 {selectedProvider
                   ? `Connected to ${selectedProvider.name}. Ask about parts, stock, or orders.`
-                  : 'Connect a provider to get started.'}
+                  : t('desk.connectProvider')}
               </div>
             </div>
 
             {!selectedProvider && (
               <div>
                 <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 8 }}>
-                  Choose a provider
+                  {t('desk.chooseProvider')}
                 </div>
                 <div className="stack-sm">
                   {PROVIDERS.map((p) => (
@@ -261,7 +263,7 @@ export default function AssistantPanel({ isOpen, onClose }) {
 
             <div style={{ marginTop: 22 }}>
               <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 8 }}>
-                Quick ERPNext Queries
+                {t('desk.quickErpQueries')}
               </div>
               <div className="stack-sm">
                 {['Show low stock items', 'Latest sales orders', 'Active work orders'].map((q) => (
@@ -337,7 +339,7 @@ export default function AssistantPanel({ isOpen, onClose }) {
           type="text"
           className="form-input"
           style={{ minHeight: 38, fontSize: 13 }}
-          placeholder="Ask ERPNext (low stock, part code...)"
+          placeholder={t('desk.assistantPrompt')}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
         />

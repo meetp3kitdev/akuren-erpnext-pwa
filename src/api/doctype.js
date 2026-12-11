@@ -98,6 +98,23 @@ export async function listDocs(doctype, { fields, search = '', filters = [], sta
   );
 }
 
+export async function getDocCount(doctype, filters = []) {
+  try {
+    const res = await apiRequest('/api/method/frappe.client.get_count', {
+      params: {
+        doctype,
+        filters: filters.length > 0 ? JSON.stringify(filters) : undefined,
+      },
+    });
+    const remoteCount = Number(res?.message || 0);
+    if (!isSandboxMode()) return remoteCount;
+    const localExtra = mergeSandboxList(doctype, []).length;
+    return remoteCount + localExtra;
+  } catch {
+    return null;
+  }
+}
+
 export async function getDoc(doctype, name) {
   const target = name || doctype;
   if (isSandboxMode()) {

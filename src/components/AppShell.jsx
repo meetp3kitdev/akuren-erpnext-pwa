@@ -69,6 +69,7 @@ import { useUserPreferences } from '../hooks/useUserPreferences';
 import { ERP_MODULES } from '../config/erpModules';
 import { isSandboxMode } from '../api/sandboxStore';
 import { fetchNotifications, fetchWorkspaces } from '../api/workspace';
+import { translateErpLabel } from '../utils/erpLabels';
 import GlobalSearchModal from './GlobalSearchModal';
 import MySettingsModal from './MySettingsModal';
 import ManageSidebarModal from './ManageSidebarModal';
@@ -276,7 +277,9 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
         onClick={() => navigateAndClose(item.route)}
       >
         {Icon && <Icon size={15} />}
-        <span style={{ flex: 1, fontSize: 13 }}>{getLabel(item.route, item.label)}</span>
+        <span style={{ flex: 1, fontSize: 13 }}>
+          {translateErpLabel(getLabel(item.route, item.label), i18n.language)}
+        </span>
       </button>
     );
   };
@@ -342,7 +345,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
                 key={mod.id}
                 type="button"
                 className={`rail-item ${active ? 'active' : ''}`}
-                title={mod.label}
+                title={translateErpLabel(mod.label, i18n.language)}
                 onClick={() => navigate(mod.route)}
               >
                 <Icon size={18} />
@@ -373,7 +376,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
                 }}
               >
                 <Settings size={15} />
-                <span>My Settings</span>
+                <span>{t('desk.mySettings')}</span>
               </button>
               <button
                 type="button"
@@ -384,7 +387,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
                 }}
               >
                 <Monitor size={15} />
-                <span>Manage Dock</span>
+                <span>{t('desk.manageDock')}</span>
               </button>
               <button
                 type="button"
@@ -392,7 +395,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
                 onClick={() => window.location.reload()}
               >
                 <RefreshCw size={15} />
-                <span>Reload</span>
+                <span>{t('desk.reload')}</span>
               </button>
               <div className="popover-divider" />
               <button
@@ -405,7 +408,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
                 }}
               >
                 <LogOut size={15} />
-                <span>Logout</span>
+                <span>{t('desk.logout')}</span>
               </button>
             </div>
           )}
@@ -425,7 +428,9 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
               setHelpOpen(false);
             }}
           >
-            <strong style={{ fontSize: 14 }}>{currentModuleObj.label}</strong>
+            <strong style={{ fontSize: 14 }}>
+              {translateErpLabel(currentModuleObj.label, i18n.language)}
+            </strong>
             <ChevronDown size={15} />
           </button>
 
@@ -446,7 +451,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
                 onClick={() => navigateAndClose('/all-apps')}
               >
                 <LayoutGrid size={15} />
-                <span>All apps</span>
+                <span>{t('desk.allApps')}</span>
               </button>
               <button
                 type="button"
@@ -457,7 +462,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
                 }}
               >
                 <Pencil size={15} />
-                <span>Edit Sidebar</span>
+                <span>{t('desk.editSidebar')}</span>
               </button>
               <div style={{ position: 'relative' }}>
                 <button
@@ -466,7 +471,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
                   onClick={() => setHelpOpen((v) => !v)}
                 >
                   <HelpCircle size={15} />
-                  <span style={{ flex: 1 }}>Help</span>
+                  <span style={{ flex: 1 }}>{t('desk.help')}</span>
                   <ChevronRight size={14} />
                 </button>
                 {helpOpen && (
@@ -481,14 +486,14 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
                       }}
                     >
                       <Info size={14} />
-                      <span>About</span>
+                      <span>{t('desk.about')}</span>
                     </button>
                     <button
                       type="button"
                       className="popover-item"
                       onClick={() => navigateAndClose('/more')}
                     >
-                      <span>System Health</span>
+                      <span>{t('desk.systemHealth')}</span>
                     </button>
                     <a
                       href="https://docs.frappe.io"
@@ -496,7 +501,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
                       rel="noreferrer"
                       className="popover-item"
                     >
-                      <span>Frappe Support</span>
+                      <span>{t('desk.frappeSupport')}</span>
                     </a>
                   </div>
                 )}
@@ -515,7 +520,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
                 className={`chip ${detectedModuleId === m.id ? 'active' : ''}`}
                 onClick={() => navigate(m.route)}
               >
-                {m.label}
+                {translateErpLabel(m.label, i18n.language)}
               </button>
             ))}
           </div>
@@ -540,7 +545,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
                 >
                   {SecIcon && <SecIcon size={15} color="var(--akuren-maroon)" />}
                   <span style={{ flex: 1 }}>
-                    {getLabel(`section:${grp.title}`, grp.title)}
+                    {translateErpLabel(getLabel(`section:${grp.title}`, grp.title), i18n.language)}
                   </span>
                   {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                 </button>
@@ -567,7 +572,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
                 aria-expanded={Boolean(openGroups['global:live_workspaces'])}
               >
                 <Boxes size={15} color="var(--akuren-maroon)" />
-                <span style={{ flex: 1 }}>All ERPNext Workspaces</span>
+                <span style={{ flex: 1 }}>{t('desk.allErpWorkspaces')}</span>
                 {openGroups['global:live_workspaces'] ? (
                   <ChevronDown size={14} />
                 ) : (
@@ -585,7 +590,9 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
                         className={`sidebar-link nested ${location.pathname === route ? 'active' : ''}`}
                         onClick={() => navigateAndClose(route)}
                       >
-                        <span style={{ flex: 1, fontSize: 13 }}>{ws.title || ws.name}</span>
+                        <span style={{ flex: 1, fontSize: 13 }}>
+                          {translateErpLabel(ws.title || ws.name, i18n.language)}
+                        </span>
                       </button>
                     );
                   })}
@@ -605,7 +612,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
               }}
             >
               <Settings size={15} />
-              <span>My Settings</span>
+              <span>{t('desk.mySettings')}</span>
             </button>
             <button
               type="button"
@@ -613,7 +620,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
               onClick={() => navigateAndClose('/more')}
             >
               <SlidersHorizontal size={15} />
-              <span>PWA & Server Preferences</span>
+              <span>{t('desk.pwaPreferences')}</span>
             </button>
           </div>
         </div>
@@ -644,9 +651,11 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
             )}
 
             <div className="header-title-wrap">
-              <h1 className="header-title">{title || currentModuleObj.label}</h1>
+              <h1 className="header-title">
+                {translateErpLabel(title || currentModuleObj.label, i18n.language)}
+              </h1>
               <div className="header-subtitle">
-                {subtitle || company?.company_name || user?.full_name || 'Akuren ERP'}
+                {subtitle || company?.company_name || user?.full_name || t('app.title')}
               </div>
             </div>
           </div>
@@ -657,14 +666,14 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
                 className="badge badge-warning"
                 title="Changes stay inside this PWA only. Live ERPNext server is read-only."
               >
-                PWA Sandbox
+                {t('desk.pwaSandboxBadge')}
               </span>
             ) : (
               <span
                 className="badge badge-success"
                 title="Connected live two-way to your local ERPNext"
               >
-                Local Live
+                {t('desk.localLiveBadge')}
               </span>
             )}
 
@@ -676,7 +685,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
                 aria-label="Search ERPNext"
               >
                 <Search size={15} />
-                <span style={{ fontSize: 12.5 }}>Search...</span>
+                <span style={{ fontSize: 12.5 }}>{t('desk.searchPlaceholder')}</span>
               </button>
             )}
 
@@ -779,7 +788,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
           onClick={() => setDrawerOpen(true)}
         >
           <LayoutGrid size={19} />
-          <span>Modules</span>
+          <span>{t('nav.modules')}</span>
         </button>
       </nav>
 
@@ -797,7 +806,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
         <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setManageDockOpen(false)}>
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="section-header">
-              <strong>Manage Dock</strong>
+              <strong>{t('desk.manageDock')}</strong>
               <button type="button" className="icon-btn" onClick={() => setManageDockOpen(false)}>
                 <X size={16} />
               </button>
@@ -807,7 +816,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
                 const enabled = (prefs.dockModules || []).includes(m.id);
                 return (
                   <label key={m.id} className="child-row-card row-between" style={{ cursor: 'pointer' }}>
-                    <span style={{ fontWeight: 600 }}>{m.label}</span>
+                    <span style={{ fontWeight: 600 }}>{translateErpLabel(m.label, i18n.language)}</span>
                     <input
                       type="checkbox"
                       checked={enabled}
@@ -835,13 +844,13 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
         <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setNotifOpen(false)}>
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="section-header">
-              <strong>Notifications</strong>
+              <strong>{t('desk.notifications')}</strong>
               <button type="button" className="icon-btn" onClick={() => setNotifOpen(false)}>
                 <X size={16} />
               </button>
             </div>
             {notifications.length === 0 ? (
-              <div className="center-state">No notifications</div>
+              <div className="center-state">{t('desk.noNotifications')}</div>
             ) : (
               <div className="stack-sm">
                 {notifications.map((n) => (
@@ -881,7 +890,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
         <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setAboutModal(false)}>
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="section-header">
-              <strong>About Akuren ERP PWA</strong>
+              <strong>{t('desk.about')} — {t('app.title')}</strong>
               <button type="button" className="icon-btn" onClick={() => setAboutModal(false)}>
                 <X size={16} />
               </button>

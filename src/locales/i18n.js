@@ -22,4 +22,10 @@ i18n.use(initReactI18next).init({
   },
 });
 
+i18n.on('languageChanged', (lng) => {
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = lng || 'en';
+  }
+});
+
 export default i18n;

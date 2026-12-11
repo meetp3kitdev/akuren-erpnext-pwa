@@ -1,12 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { ArrowRight, Search, X } from 'lucide-react';
 import { ALL_DOCTYPES_INDEX } from '../config/erpModules';
 import { fetchItems } from '../api/items';
 import { fetchWorkspaces } from '../api/workspace';
 import { listAvailableReports } from '../api/reports';
+import { translateErpLabel } from '../utils/erpLabels';
 
 export default function GlobalSearchModal({ isOpen, onClose }) {
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [itemHits, setItemHits] = useState([]);
@@ -91,7 +94,7 @@ export default function GlobalSearchModal({ isOpen, onClose }) {
         <div className="section-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Search size={18} color="var(--akuren-maroon)" />
-            <strong>Awesomebar — Search Anything in ERPNext</strong>
+            <strong>{t('desk.awesomebarTitle')}</strong>
           </div>
           <button
             type="button"
@@ -106,7 +109,7 @@ export default function GlobalSearchModal({ isOpen, onClose }) {
         <input
           type="text"
           className="form-input"
-          placeholder="Search Workspace, Item, Report, Order, Settings..."
+          placeholder={t('desk.awesomebarHint')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           autoFocus
@@ -169,7 +172,7 @@ export default function GlobalSearchModal({ isOpen, onClose }) {
 
         {searching && (
           <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 8 }}>
-            Searching ERPNext...
+            {t('common.loading')}
           </div>
         )}
 
@@ -187,9 +190,9 @@ export default function GlobalSearchModal({ isOpen, onClose }) {
                 onClick={() => go(entry.route)}
               >
                 <span style={{ flex: 1 }}>
-                  <strong>{entry.label}</strong>
+                  <strong>{translateErpLabel(entry.label, i18n.language)}</strong>
                   <span style={{ fontSize: 11.5, color: 'var(--text-muted)', marginLeft: 8 }}>
-                    {entry.moduleLabel}
+                    {translateErpLabel(entry.moduleLabel, i18n.language)}
                   </span>
                 </span>
                 <ArrowRight size={15} />

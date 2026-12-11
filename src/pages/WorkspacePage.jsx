@@ -1,12 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { ArrowRight, BarChart3, FileText, FolderOpen, RefreshCw, Zap } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { deskRouteForLink, fetchWorkspacePage } from '../api/workspace';
 import { listDocs } from '../api/doctype';
 import { ERP_MODULES } from '../config/erpModules';
+import { translateErpLabel } from '../utils/erpLabels';
 
 function QuickListBlock({ ql, navigate }) {
+  const { t, i18n } = useTranslation();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -43,19 +46,21 @@ function QuickListBlock({ ql, navigate }) {
   return (
     <div className="erp-card">
       <div className="section-header">
-        <h3 className="section-title">{ql.label || ql.document_type}</h3>
+        <h3 className="section-title">
+          {translateErpLabel(ql.label || ql.document_type, i18n.language)}
+        </h3>
         <button
           type="button"
           className="btn btn-secondary btn-sm"
           onClick={() => navigate(`/doctype/${encodeURIComponent(ql.document_type)}`)}
         >
-          View List
+          {t('common.viewList')}
         </button>
       </div>
       {loading ? (
-        <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>Loading...</div>
+        <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>{t('common.loading')}</div>
       ) : rows.length === 0 ? (
-        <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>No records</div>
+        <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>{t('common.noRecords')}</div>
       ) : (
         <div className="stack-sm">
           {rows.map((r) => (
@@ -85,6 +90,7 @@ function QuickListBlock({ ql, navigate }) {
 export default function WorkspacePage() {
   const { slug, sub } = useParams();
   const navigate = useNavigate();
+  const { t, i18n } = useTranslation();
 
   const effectiveSlug = sub && sub !== 'home' ? sub : slug || 'home';
 
@@ -113,21 +119,22 @@ export default function WorkspacePage() {
     ERP_MODULES.find((m) => m.id === effectiveSlug || m.label.toLowerCase() === effectiveSlug) ||
     null;
 
-  const title = data?.workspace?.title || fallbackMod?.label || effectiveSlug;
+  const rawTitle = data?.workspace?.title || fallbackMod?.label || effectiveSlug;
+  const title = translateErpLabel(rawTitle, i18n.language);
 
   return (
-    <AppShell title={title} subtitle={`Desk / ${effectiveSlug}`}>
+    <AppShell title={rawTitle} subtitle={`Desk / ${effectiveSlug}`}>
       <div className="stack-md">
         <div className="erp-card erp-card-amber row-between">
           <div>
             <h2 style={{ margin: 0, fontSize: 18 }}>{title}</h2>
             <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2 }}>
-              Live ERPNext Workspace
+              {t('desk.liveWorkspace')}
             </div>
           </div>
           <button type="button" className="btn btn-secondary btn-sm" onClick={loadWorkspace}>
             <RefreshCw size={15} />
-            <span>Refresh</span>
+            <span>{t('common.refresh')}</span>
           </button>
         </div>
 
@@ -142,7 +149,7 @@ export default function WorkspacePage() {
             {data.shortcuts?.length > 0 && (
               <div className="erp-card">
                 <div className="section-header">
-                  <h3 className="section-title">Your Shortcuts</h3>
+                  <h3 className="section-title">{t('dashboard.yourShortcuts', 'Your Shortcuts')}</h3>
                 </div>
                 <div className="grid-auto">
                   {data.shortcuts.map((sc, i) => (
@@ -165,7 +172,7 @@ export default function WorkspacePage() {
                     >
                       <Zap size={16} color="var(--akuren-maroon)" />
                       <span style={{ flex: 1, fontSize: 13.5, fontWeight: 600 }}>
-                        {sc.label || sc.link_to}
+                        {translateErpLabel(sc.label || sc.link_to, i18n.language)}
                       </span>
                       <ArrowRight size={14} color="var(--text-muted)" />
                     </button>
@@ -189,7 +196,7 @@ export default function WorkspacePage() {
                     <div className="section-header">
                       <h3 className="section-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <FolderOpen size={15} color="var(--akuren-maroon)" />
-                        <span>{card.label}</span>
+                        <span>{translateErpLabel(card.label, i18n.language)}</span>
                       </h3>
                     </div>
                     <div className="stack-sm">
@@ -208,7 +215,9 @@ export default function WorkspacePage() {
                             ) : (
                               <FileText size={15} color="var(--akuren-maroon)" />
                             )}
-                            <span style={{ flex: 1, fontSize: 13 }}>{lnk.label || lnk.link_to}</span>
+                            <span style={{ flex: 1, fontSize: 13 }}>
+                              {translateErpLabel(lnk.label || lnk.link_to, i18n.language)}
+                            </span>
                             <ArrowRight size={13} color="var(--text-muted)" />
                           </button>
                         );
@@ -223,7 +232,7 @@ export default function WorkspacePage() {
           (fallbackMod.groups || []).map((grp) => (
             <div key={grp.title} className="erp-card">
               <div className="section-header">
-                <h3 className="section-title">{grp.title}</h3>
+                <h3 className="section-title">{translateErpLabel(grp.title, i18n.language)}</h3>
               </div>
               <div className="grid-auto">
                 {grp.items.map((item) => (
@@ -235,7 +244,7 @@ export default function WorkspacePage() {
                     onClick={() => navigate(item.route)}
                   >
                     <FileText size={15} color="var(--akuren-maroon)" />
-                    <span style={{ flex: 1 }}>{item.label}</span>
+                    <span style={{ flex: 1 }}>{translateErpLabel(item.label, i18n.language)}</span>
                     <ArrowRight size={14} />
                   </button>
                 ))}

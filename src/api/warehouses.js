@@ -45,7 +45,7 @@ export async function fetchWarehouseBins(warehouse) {
       ]),
       filters: JSON.stringify(filters),
       order_by: 'actual_qty desc',
-      limit_page_length: 200,
+      limit_page_length: 500,
     },
   });
   const remote = res?.data || [];

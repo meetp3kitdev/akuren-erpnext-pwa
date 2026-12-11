@@ -134,7 +134,7 @@ export async function createStockReconciliation({
   return created?.data;
 }
 
-export async function fetchStockLedger({ itemCode = '', warehouse = '', limit = 60 } = {}) {
+export async function fetchStockLedger({ itemCode = '', warehouse = '', limit = 200 } = {}) {
   const filters = [['is_cancelled', '=', 0]];
   if (itemCode) filters.push(['item_code', '=', itemCode]);
   if (warehouse && warehouse !== 'ALL') filters.push(['warehouse', '=', warehouse]);
@@ -162,7 +162,7 @@ export async function fetchStockLedger({ itemCode = '', warehouse = '', limit = 
   return isSandboxMode() ? mergeSandboxLedger(remote, { itemCode, warehouse }) : remote;
 }
 
-export async function fetchLowStockItems(limit = 50) {
+export async function fetchLowStockItems(limit = 200) {
   const res = await apiRequest('/api/resource/Bin', {
     params: {
       fields: JSON.stringify([

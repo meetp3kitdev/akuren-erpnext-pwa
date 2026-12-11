@@ -19,6 +19,7 @@ import { docStatusBadge, getTodayIso } from '../utils/formatters';
 import { compressImageFile, isImageUrl } from '../utils/image';
 import { useAuth } from '../hooks/useAuth';
 import { useTranslation } from 'react-i18next';
+import { translateErpLabel } from '../utils/erpLabels';
 
 const SKIP_FIELDTYPES = new Set([
   'Section Break',
@@ -44,7 +45,7 @@ export default function DocFormPage({ isSingleMode = false }) {
   const isNew = !isSingleMode && docName === 'new';
 
   const { company } = useAuth();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
 
   const [meta, setMeta] = useState(null);
@@ -431,10 +432,12 @@ export default function DocFormPage({ isSingleMode = false }) {
 
   const badge = meta?.is_submittable && !isNew ? docStatusBadge(doc.docstatus) : null;
 
+  const localizedDoctype = translateErpLabel(doctype, i18n.language);
+
   return (
     <AppShell
       title={isSingle ? doctype : isNew ? `New ${doctype}` : doc.name || doctype}
-      subtitle={doctype}
+      subtitle={localizedDoctype}
       showBack
     >
       {loading ? (
@@ -450,7 +453,11 @@ export default function DocFormPage({ isSingleMode = false }) {
           <div className="erp-card erp-card-amber row-between" style={{ flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <strong style={{ fontSize: 15 }}>
-                {isSingle ? doctype : isNew ? `New ${doctype}` : doc.name}
+                {isSingle
+                  ? localizedDoctype
+                  : isNew
+                  ? translateErpLabel(`New ${doctype}`, i18n.language)
+                  : doc.name}
               </strong>
               {badge && <span className={`badge ${badge.className}`}>{t(badge.labelKey)}</span>}
               {!isSingle && isNew && <span className="badge badge-warning">Not Saved</span>}
@@ -467,7 +474,7 @@ export default function DocFormPage({ isSingleMode = false }) {
                   className="btn btn-outline btn-sm"
                 >
                   <Printer size={15} />
-                  <span>Print</span>
+                  <span>{t('common.print')}</span>
                 </a>
               )}
 
@@ -477,7 +484,7 @@ export default function DocFormPage({ isSingleMode = false }) {
                   className="btn btn-outline btn-sm"
                   onClick={() => setShowAllFields((v) => !v)}
                 >
-                  {showAllFields ? 'Compact Fields' : 'All Fields'}
+                  {showAllFields ? t('desk.compactFields') : t('desk.allFields')}
                 </button>
               )}
 
@@ -489,7 +496,7 @@ export default function DocFormPage({ isSingleMode = false }) {
                   onClick={handleSave}
                 >
                   <Save size={15} />
-                  <span>{saving ? 'Saving...' : 'Save'}</span>
+                  <span>{saving ? t('common.saving') : t('common.save')}</span>
                 </button>
               )}
 
@@ -501,7 +508,7 @@ export default function DocFormPage({ isSingleMode = false }) {
                   onClick={handleSubmit}
                 >
                   <Check size={15} />
-                  <span>Submit</span>
+                  <span>{t('common.submit')}</span>
                 </button>
               )}
 
@@ -513,7 +520,7 @@ export default function DocFormPage({ isSingleMode = false }) {
                   onClick={handleCancel}
                 >
                   <XCircle size={15} />
-                  <span>Cancel</span>
+                  <span>{t('common.cancel')}</span>
                 </button>
               )}
 
@@ -525,7 +532,7 @@ export default function DocFormPage({ isSingleMode = false }) {
                   onClick={handleDelete}
                 >
                   <Trash2 size={15} />
-                  <span>Delete</span>
+                  <span>{t('common.delete')}</span>
                 </button>
               )}
             </div>
@@ -663,10 +670,12 @@ export default function DocFormPage({ isSingleMode = false }) {
           {!isSingle && !isNew && doc.name && (
             <div className="erp-card">
               <div className="section-header">
-                <h2 className="section-title">Attachments ({attachments.length})</h2>
+                <h2 className="section-title">
+                  {t('desk.attachments')} ({attachments.length})
+                </h2>
                 <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }}>
                   <Camera size={15} />
-                  <span>Upload File / Photo</span>
+                  <span>{t('desk.uploadAttachment')}</span>
                   <input type="file" style={{ display: 'none' }} onChange={handleAttachFile} />
                 </label>
               </div>
@@ -704,7 +713,9 @@ export default function DocFormPage({ isSingleMode = false }) {
               <div className="section-header">
                 <h2 className="section-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <MessageSquare size={15} color="var(--akuren-maroon)" />
-                  <span>Comments ({comments.length})</span>
+                  <span>
+                    {t('desk.comments')} ({comments.length})
+                  </span>
                 </h2>
               </div>
               <form onSubmit={handleAddComment} style={{ display: 'flex', gap: 8 }}>
@@ -713,7 +724,7 @@ export default function DocFormPage({ isSingleMode = false }) {
                   className="form-input"
                   value={commentText}
                   onChange={(e) => setCommentText(e.target.value)}
-                  placeholder="Write a comment..."
+                  placeholder={t('desk.writeComment')}
                 />
                 <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
                   <Send size={15} />
