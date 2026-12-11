@@ -21,6 +21,12 @@
   force = true
 
 [[redirects]]
+  from = "/printview*"
+  to = "https://next.akuren.cloud/printview:splat"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

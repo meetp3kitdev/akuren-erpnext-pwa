@@ -1,10 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
   ArrowLeftRight,
   BarChart3,
+  Bell,
+  Boxes,
   ChevronRight,
   Factory,
   Home,
@@ -27,8 +29,8 @@ import { useAuth } from '../hooks/useAuth';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useTheme } from '../hooks/useTheme';
 import { ERP_MODULES } from '../config/erpModules';
-import { resolveFileUrl } from '../api/client';
 import { isSandboxMode } from '../api/sandboxStore';
+import { fetchNotifications, fetchWorkspaces } from '../api/workspace';
 import GlobalSearchModal from './GlobalSearchModal';
 
 const LANGUAGES = [
@@ -59,13 +61,25 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [liveWorkspaces, setLiveWorkspaces] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+
+  useEffect(() => {
+    fetchWorkspaces()
+      .then((ws) => setLiveWorkspaces(ws))
+      .catch(() => {});
+    fetchNotifications(12)
+      .then((list) => setNotifications(list))
+      .catch(() => {});
+  }, []);
 
   const detectedModuleId = useMemo(() => {
     if (activeModule) return activeModule;
     const p = decodeURIComponent(location.pathname);
     if (p.startsWith('/module/')) return p.split('/module/')[1];
     if (p.startsWith('/settings/')) return 'settings';
-    if (p.startsWith('/reports')) return 'reports';
+    if (p.startsWith('/reports') || p.startsWith('/desk/query-report')) return 'reports';
     if (p.startsWith('/parts') || p.startsWith('/stock') || p.startsWith('/warehouses')) return 'stock';
     if (p.startsWith('/doctype/')) {
       const dt = p.split('/doctype/')[1]?.split('/')[0];
@@ -97,6 +111,8 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
     setDrawerOpen(false);
     navigate(route);
   };
+
+  const unreadCount = notifications.filter((n) => !n.read).length;
 
   return (
     <div className="desk-layout">
@@ -138,12 +154,12 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
         <div className="sidebar-backdrop" onClick={() => setDrawerOpen(false)} />
       )}
 
-      {/* Frappe v16 Module Sidebar (Fixed on Desktop, Drawer on Mobile) */}
+      {/* Frappe v16 Module + Live Workspace Sidebar */}
       <aside className={`desk-sidebar ${drawerOpen ? 'open' : ''}`} aria-label="Module Sidebar">
         <div className="sidebar-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
             <img
-              src={resolveFileUrl('/icons/akuren-icon.png')}
+              src="/icons/akuren-icon.png"
               alt="Akuren"
               style={{ width: 24, height: 24, borderRadius: 6 }}
             />
@@ -162,7 +178,7 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
         </div>
 
         <div className="sidebar-scroll">
-          <div className="sidebar-group-title">Workspaces</div>
+          <div className="sidebar-group-title">Quick Modules</div>
           {ERP_MODULES.map((mod) => {
             const Icon = MODULE_ICONS[mod.icon] || Package;
             const active = detectedModuleId === mod.id;
@@ -180,28 +196,48 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
             );
           })}
 
-          {currentModuleObj.groups && (
-            <>
-              {currentModuleObj.groups.map((grp) => (
-                <div key={grp.title}>
-                  <div className="sidebar-group-title">{grp.title}</div>
-                  {grp.items.map((item) => {
-                    const active = decodeURIComponent(location.pathname + location.search) === decodeURIComponent(item.route);
-                    return (
-                      <button
-                        key={item.route + item.label}
-                        type="button"
-                        className={`sidebar-link ${active ? 'active' : ''}`}
-                        onClick={() => navigateAndClose(item.route)}
-                      >
-                        <span style={{ flex: 1, fontSize: 13 }}>{item.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              ))}
-            </>
+          {liveWorkspaces.length > 0 && (
+            <div>
+              <div className="sidebar-group-title">Live ERPNext Workspaces</div>
+              {liveWorkspaces.map((ws) => {
+                const route = ws.fallbackRoute || `/desk/${ws.slug}`;
+                const active = location.pathname === route;
+                return (
+                  <button
+                    key={ws.name}
+                    type="button"
+                    className={`sidebar-link ${active ? 'active' : ''}`}
+                    onClick={() => navigateAndClose(route)}
+                  >
+                    <Boxes size={15} />
+                    <span style={{ flex: 1, fontSize: 13 }}>{ws.title || ws.name}</span>
+                  </button>
+                );
+              })}
+            </div>
           )}
+
+          {currentModuleObj.groups &&
+            currentModuleObj.groups.map((grp) => (
+              <div key={grp.title}>
+                <div className="sidebar-group-title">{grp.title}</div>
+                {grp.items.map((item) => {
+                  const active =
+                    decodeURIComponent(location.pathname + location.search) ===
+                    decodeURIComponent(item.route);
+                  return (
+                    <button
+                      key={item.route + item.label}
+                      type="button"
+                      className={`sidebar-link ${active ? 'active' : ''}`}
+                      onClick={() => navigateAndClose(item.route)}
+                    >
+                      <span style={{ flex: 1, fontSize: 13 }}>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
         </div>
       </aside>
 
@@ -238,14 +274,22 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
           </div>
 
           <div className="header-actions">
-            {isSandboxMode() && (
+            {isSandboxMode() ? (
               <span
                 className="badge badge-warning"
                 title="Changes stay inside this PWA only. Live ERPNext server is read-only."
               >
                 PWA Sandbox
               </span>
+            ) : (
+              <span
+                className="badge badge-success"
+                title="Connected live two-way to your local ERPNext"
+              >
+                Local Live
+              </span>
             )}
+
             <button
               type="button"
               className="awesomebar-trigger"
@@ -253,9 +297,30 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
               aria-label="Search ERPNext"
             >
               <Search size={15} />
-              <span className="hide-xs" style={{ fontSize: 12.5 }}>
-                Search...
-              </span>
+              <span style={{ fontSize: 12.5 }}>Search...</span>
+            </button>
+
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => setNotifOpen(true)}
+              title="Notifications"
+              style={{ position: 'relative' }}
+            >
+              <Bell size={16} />
+              {unreadCount > 0 && (
+                <span
+                  style={{
+                    position: 'absolute',
+                    top: 4,
+                    right: 4,
+                    width: 7,
+                    height: 7,
+                    borderRadius: '50%',
+                    background: 'var(--akuren-maroon)',
+                  }}
+                />
+              )}
             </button>
 
             <button
@@ -337,7 +402,11 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
         <button
           type="button"
           className={`bottom-nav-item ${
-            isActiveNav('/module') || isActiveNav('/more') || isActiveNav('/settings') || isActiveNav('/reports')
+            isActiveNav('/module') ||
+            isActiveNav('/desk') ||
+            isActiveNav('/more') ||
+            isActiveNav('/settings') ||
+            isActiveNav('/reports')
               ? 'active'
               : ''
           }`}
@@ -349,6 +418,56 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
       </nav>
 
       <GlobalSearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
+
+      {notifOpen && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setNotifOpen(false)}>
+          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="section-header">
+              <strong>Notifications</strong>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                style={{ width: 34, padding: 0 }}
+                onClick={() => setNotifOpen(false)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            {notifications.length === 0 ? (
+              <div className="center-state">No notifications</div>
+            ) : (
+              <div className="stack-sm">
+                {notifications.map((n) => (
+                  <button
+                    key={n.name}
+                    type="button"
+                    className="erp-card"
+                    style={{ textAlign: 'left', cursor: 'pointer', width: '100%' }}
+                    onClick={() => {
+                      setNotifOpen(false);
+                      if (n.document_type && n.document_name) {
+                        navigate(
+                          `/doctype/${encodeURIComponent(n.document_type)}/${encodeURIComponent(
+                            n.document_name
+                          )}`
+                        );
+                      }
+                    }}
+                  >
+                    <div
+                      style={{ fontSize: 13.5, fontWeight: 600 }}
+                      dangerouslySetInnerHTML={{ __html: n.subject || n.name }}
+                    />
+                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 4 }}>
+                      {String(n.creation || '').slice(0, 16)}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

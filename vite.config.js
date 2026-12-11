@@ -88,6 +88,11 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           secure: true,
         },
+        '/printview': {
+          target: proxyTarget,
+          changeOrigin: true,
+          secure: true,
+        },
       },
     },
     preview: {

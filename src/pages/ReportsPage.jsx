@@ -5,6 +5,7 @@ import AppShell from '../components/AppShell';
 import { fetchWarehouseBins, fetchWarehouses } from '../api/warehouses';
 import { fetchLowStockItems, fetchStockLedger } from '../api/stock';
 import { listDocs } from '../api/doctype';
+import { listAvailableReports } from '../api/reports';
 import { formatCurrency, formatQty } from '../utils/formatters';
 import { useAuth } from '../hooks/useAuth';
 
@@ -16,6 +17,7 @@ const REPORT_TABS = [
   { id: 'so', label: 'Sales Orders' },
   { id: 'po', label: 'Purchase Orders' },
   { id: 'wo', label: 'Work Orders' },
+  { id: 'all', label: 'All ERPNext Reports' },
 ];
 
 export default function ReportsPage() {
@@ -74,6 +76,8 @@ export default function ReportsPage() {
             fields: ['name', 'production_item', 'qty', 'produced_qty', 'status', 'docstatus'],
             limit: 50,
           });
+        } else if (tab === 'all') {
+          data = await listAvailableReports('', 100);
         }
         if (active) setRows(data);
       } catch (err) {
@@ -177,6 +181,26 @@ export default function ReportsPage() {
                     <div className="row-between" style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 4 }}>
                       <span>{r.name} · {r.transaction_date}</span>
                       <strong>{formatCurrency(r.grand_total, currency)}</strong>
+                    </div>
+                  </button>
+                );
+              }
+
+              if (tab === 'all') {
+                return (
+                  <button
+                    key={r.name}
+                    type="button"
+                    className="erp-card"
+                    style={{ textAlign: 'left', cursor: 'pointer', width: '100%' }}
+                    onClick={() => navigate(`/desk/query-report/${encodeURIComponent(r.name)}`)}
+                  >
+                    <div className="row-between">
+                      <strong>{r.report_name || r.name}</strong>
+                      <span className="badge badge-neutral">{r.module || r.report_type}</span>
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+                      {r.ref_doctype || 'Query Report'}
                     </div>
                   </button>
                 );

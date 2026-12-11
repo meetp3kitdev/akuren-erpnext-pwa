@@ -4,6 +4,8 @@ import { AuthProvider, useAuth } from './hooks/useAuth';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import ModuleHomePage from './pages/ModuleHomePage';
+import WorkspacePage from './pages/WorkspacePage';
+import QueryReportPage from './pages/QueryReportPage';
 import DocListPage from './pages/DocListPage';
 import DocFormPage from './pages/DocFormPage';
 import PartsPage from './pages/PartsPage';
@@ -52,10 +54,20 @@ function AppRoutes() {
     <Routes>
       <Route path="/login" element={<PublicOnlyRoute><LoginPage /></PublicOnlyRoute>} />
       <Route path="/" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
+
+      {/* Frappe v16 /desk Mirror Routes */}
+      <Route path="/desk" element={<ProtectedRoute><WorkspacePage /></ProtectedRoute>} />
+      <Route path="/desk/query-report/:reportName" element={<ProtectedRoute><QueryReportPage /></ProtectedRoute>} />
+      <Route path="/desk/:slug" element={<ProtectedRoute><WorkspacePage /></ProtectedRoute>} />
+      <Route path="/desk/:slug/:sub" element={<ProtectedRoute><WorkspacePage /></ProtectedRoute>} />
+
+      {/* Module & Generic DocType Routes */}
       <Route path="/module/:moduleId" element={<ProtectedRoute><ModuleHomePage /></ProtectedRoute>} />
       <Route path="/doctype/:doctype" element={<ProtectedRoute><DocListPage /></ProtectedRoute>} />
       <Route path="/doctype/:doctype/:name" element={<ProtectedRoute><DocFormPage /></ProtectedRoute>} />
       <Route path="/settings/:doctype" element={<ProtectedRoute><DocFormPage isSingleMode /></ProtectedRoute>} />
+
+      {/* Mobile-First Inventory, Camera & Scanner Workflows */}
       <Route path="/parts" element={<ProtectedRoute><PartsPage /></ProtectedRoute>} />
       <Route path="/parts/new" element={<ProtectedRoute><NewPartPage /></ProtectedRoute>} />
       <Route path="/parts/:itemCode" element={<ProtectedRoute><PartDetailPage /></ProtectedRoute>} />
@@ -66,6 +78,7 @@ function AppRoutes() {
       <Route path="/warehouses" element={<ProtectedRoute><WarehousesPage /></ProtectedRoute>} />
       <Route path="/reports" element={<ProtectedRoute><ReportsPage /></ProtectedRoute>} />
       <Route path="/more" element={<ProtectedRoute><MoreSettingsPage /></ProtectedRoute>} />
+
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

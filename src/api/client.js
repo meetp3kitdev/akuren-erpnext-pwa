@@ -7,6 +7,9 @@ const SANDBOX_ALLOWED_POST_PATHS = [
   '/api/method/logout',
   '/api/method/frappe.core.doctype.user.user.send_login_link',
   '/api/method/frappe.desk.search.search_link',
+  '/api/method/frappe.desk.search.search_widget',
+  '/api/method/frappe.desk.desktop.get_desktop_page',
+  '/api/method/frappe.desk.query_report.run',
 ];
 
 let cachedCsrfToken = null;

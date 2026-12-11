@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Camera, Check, Plus, Save, Search, Trash2, XCircle } from 'lucide-react';
+import { Camera, Check, MessageSquare, Plus, Printer, Save, Search, Send, Trash2, XCircle } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import LinkPickerModal from '../components/LinkPickerModal';
 import {
@@ -9,11 +9,12 @@ import {
   getDoc,
   getDocAttachments,
   getDocTypeMeta,
+  listDocs,
   saveDoc,
   submitDoc,
   uploadDocFile,
 } from '../api/doctype';
-import { resolveFileUrl } from '../api/client';
+import { buildApiUrl, resolveFileUrl } from '../api/client';
 import { docStatusBadge, getTodayIso } from '../utils/formatters';
 import { compressImageFile, isImageUrl } from '../utils/image';
 import { useAuth } from '../hooks/useAuth';
@@ -50,11 +51,14 @@ export default function DocFormPage({ isSingleMode = false }) {
   const [childMetas, setChildMetas] = useState({});
   const [doc, setDoc] = useState({});
   const [attachments, setAttachments] = useState([]);
+  const [comments, setComments] = useState([]);
+  const [commentText, setCommentText] = useState('');
+  const [activeTab, setActiveTab] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [showAllFields, setShowAllFields] = useState(false);
+  const [showAllFields, setShowAllFields] = useState(true);
 
   const [linkModal, setLinkModal] = useState({
     open: false,
@@ -88,8 +92,20 @@ export default function DocFormPage({ isSingleMode = false }) {
         const loaded = await getDoc(doctype, docName);
         setDoc(loaded || {});
         if (!dtMeta?.issingle) {
-          const files = await getDocAttachments(doctype, docName).catch(() => []);
+          const [files, cmts] = await Promise.all([
+            getDocAttachments(doctype, docName).catch(() => []),
+            listDocs('Comment', {
+              fields: ['name', 'content', 'comment_by', 'creation'],
+              filters: [
+                ['reference_doctype', '=', doctype],
+                ['reference_name', '=', docName],
+                ['comment_type', '=', 'Comment'],
+              ],
+              limit: 20,
+            }).catch(() => []),
+          ]);
           setAttachments(files);
+          setComments(cmts);
         }
       }
     } catch (err) {
@@ -107,28 +123,85 @@ export default function DocFormPage({ isSingleMode = false }) {
   const isSubmitted = Number(doc?.docstatus) === 1;
   const isCancelled = Number(doc?.docstatus) === 2;
 
-  const visibleFields = useMemo(() => {
-    const all = (meta?.fields || []).filter(
-      (f) => !SKIP_FIELDTYPES.has(f.fieldtype) && !f.hidden
-    );
-    if (showAllFields || isSingle) return all;
+  const tabbedSections = useMemo(() => {
+    const rawFields = (meta?.fields || []).filter((f) => !f.hidden);
+    const tabs = [{ label: 'Details', sections: [{ label: '', fields: [] }] }];
 
-    return all.filter((f) => {
+    rawFields.forEach((f) => {
+      if (f.fieldtype === 'Tab Break') {
+        tabs.push({ label: f.label || `Tab ${tabs.length + 1}`, sections: [{ label: '', fields: [] }] });
+        return;
+      }
+      const curTab = tabs[tabs.length - 1];
+      if (f.fieldtype === 'Section Break') {
+        curTab.sections.push({ label: f.label || '', fields: [] });
+        return;
+      }
+      if (SKIP_FIELDTYPES.has(f.fieldtype)) return;
+
       const hasVal =
-        doc[f.fieldname] !== undefined &&
-        doc[f.fieldname] !== null &&
-        doc[f.fieldname] !== '';
-      return (
+        doc[f.fieldname] !== undefined && doc[f.fieldname] !== null && doc[f.fieldname] !== '';
+      const include =
+        showAllFields ||
+        isSingle ||
         f.reqd ||
         f.in_list_view ||
         f.fieldtype === 'Table' ||
         hasVal ||
         ['naming_series', 'title', 'company', 'posting_date', 'transaction_date', 'status'].includes(
           f.fieldname
-        )
-      );
+        );
+
+      if (include) {
+        curTab.sections[curTab.sections.length - 1].fields.push(f);
+      }
     });
+
+    const nonEmptyTabs = tabs
+      .map((tb) => ({
+        ...tb,
+        sections: tb.sections.filter((sec) => sec.fields.length > 0),
+      }))
+      .filter((tb) => tb.sections.length > 0);
+
+    return nonEmptyTabs.length > 0 ? nonEmptyTabs : [{ label: 'Details', sections: [] }];
   }, [meta, doc, showAllFields, isSingle]);
+
+  const currentTabObj = tabbedSections[activeTab] || tabbedSections[0];
+
+  const handleAddComment = async (e) => {
+    e.preventDefault();
+    if (!commentText.trim() || !doc.name) return;
+    setSaving(true);
+    setError('');
+    try {
+      await saveDoc(
+        'Comment',
+        {
+          comment_type: 'Comment',
+          reference_doctype: doctype,
+          reference_name: doc.name,
+          content: commentText.trim(),
+        },
+        { isNew: true }
+      );
+      setCommentText('');
+      const cmts = await listDocs('Comment', {
+        fields: ['name', 'content', 'comment_by', 'creation'],
+        filters: [
+          ['reference_doctype', '=', doctype],
+          ['reference_name', '=', doc.name],
+          ['comment_type', '=', 'Comment'],
+        ],
+        limit: 20,
+      }).catch(() => []);
+      setComments(cmts);
+    } catch (err) {
+      setError(err?.message || 'Unable to add comment');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const setField = (fieldname, value) => {
     setDoc((prev) => ({ ...prev, [fieldname]: value }));
@@ -384,6 +457,20 @@ export default function DocFormPage({ isSingleMode = false }) {
             </div>
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {!isSingle && !isNew && doc.name && (
+                <a
+                  href={buildApiUrl(
+                    `/printview?doctype=${encodeURIComponent(doctype)}&name=${encodeURIComponent(doc.name)}`
+                  )}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-outline btn-sm"
+                >
+                  <Printer size={15} />
+                  <span>Print</span>
+                </a>
+              )}
+
               {!isSingle && (
                 <button
                   type="button"
@@ -444,107 +531,132 @@ export default function DocFormPage({ isSingleMode = false }) {
             </div>
           </div>
 
-          {/* Dynamic Fields */}
-          <div className="erp-card">
-            {visibleFields.map((field) => {
-              const disabled = !isFieldEditable(field, isSubmitted || isCancelled);
+          {/* Frappe Form Tabs */}
+          {tabbedSections.length > 1 && (
+            <div className="chip-row">
+              {tabbedSections.map((tb, idx) => (
+                <button
+                  key={`${tb.label}-${idx}`}
+                  type="button"
+                  className={`chip ${activeTab === idx ? 'active' : ''}`}
+                  onClick={() => setActiveTab(idx)}
+                >
+                  {tb.label}
+                </button>
+              ))}
+            </div>
+          )}
 
-              if (field.fieldtype === 'Table') {
-                const cMeta = childMetas[field.options];
-                const childFields = (cMeta?.fields || [])
-                  .filter(
-                    (cf) =>
-                      !SKIP_FIELDTYPES.has(cf.fieldtype) &&
-                      !cf.hidden &&
-                      (cf.in_list_view || cf.reqd)
-                  )
-                  .slice(0, 6);
-                const rows = Array.isArray(doc[field.fieldname]) ? doc[field.fieldname] : [];
+          {/* Dynamic Sections & Fields */}
+          <div className="stack-md">
+            {(currentTabObj?.sections || []).map((section, sIdx) => (
+              <div key={`${section.label}-${sIdx}`} className="erp-card">
+                {section.label && (
+                  <div className="section-header">
+                    <h3 className="section-title">{section.label}</h3>
+                  </div>
+                )}
+                {section.fields.map((field) => {
+                  const disabled = !isFieldEditable(field, isSubmitted || isCancelled);
 
-                return (
-                  <div
-                    key={field.fieldname}
-                    style={{
-                      marginTop: 14,
-                      marginBottom: 14,
-                      paddingTop: 12,
-                      borderTop: '1px solid var(--border-color)',
-                    }}
-                  >
-                    <div className="section-header">
-                      <strong className="form-label">{field.label || field.fieldname}</strong>
-                      {!disabled && (
-                        <button
-                          type="button"
-                          className="btn btn-amber btn-sm"
-                          onClick={() => addChildRow(field)}
-                        >
-                          <Plus size={14} /> Add Row
-                        </button>
-                      )}
-                    </div>
+                  if (field.fieldtype === 'Table') {
+                    const cMeta = childMetas[field.options];
+                    const childFields = (cMeta?.fields || [])
+                      .filter(
+                        (cf) =>
+                          !SKIP_FIELDTYPES.has(cf.fieldtype) &&
+                          !cf.hidden &&
+                          (cf.in_list_view || cf.reqd)
+                      )
+                      .slice(0, 6);
+                    const rows = Array.isArray(doc[field.fieldname]) ? doc[field.fieldname] : [];
 
-                    {rows.length === 0 ? (
-                      <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>No rows</div>
-                    ) : (
-                      <div className="stack-sm">
-                        {rows.map((r, rIdx) => (
-                          <div key={r.name || rIdx} className="child-row-card">
-                            <div className="row-between" style={{ marginBottom: 8 }}>
-                              <span style={{ fontSize: 12, fontWeight: 700 }}>Row #{rIdx + 1}</span>
-                              {!disabled && (
-                                <button
-                                  type="button"
-                                  className="btn btn-secondary btn-sm"
-                                  style={{ minHeight: 28, padding: '0 8px' }}
-                                  onClick={() => removeChildRow(field.fieldname, rIdx)}
-                                >
-                                  <Trash2 size={13} />
-                                </button>
-                              )}
-                            </div>
-                            <div className="grid-2">
-                              {childFields.map((cf) => (
-                                <div key={cf.fieldname}>
-                                  {cf.fieldtype !== 'Check' && (
-                                    <label className="form-label" style={{ fontSize: 11.5 }}>
-                                      {cf.label || cf.fieldname}
-                                    </label>
-                                  )}
-                                  {renderFieldInput(
-                                    cf,
-                                    r[cf.fieldname],
-                                    (val) => updateChildCell(field.fieldname, rIdx, cf.fieldname, val),
-                                    disabled || Boolean(cf.read_only)
+                    return (
+                      <div
+                        key={field.fieldname}
+                        style={{
+                          marginTop: 10,
+                          marginBottom: 10,
+                          paddingTop: 10,
+                          borderTop: '1px solid var(--border-color)',
+                        }}
+                      >
+                        <div className="section-header">
+                          <strong className="form-label">{field.label || field.fieldname}</strong>
+                          {!disabled && (
+                            <button
+                              type="button"
+                              className="btn btn-amber btn-sm"
+                              onClick={() => addChildRow(field)}
+                            >
+                              <Plus size={14} /> Add Row
+                            </button>
+                          )}
+                        </div>
+
+                        {rows.length === 0 ? (
+                          <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>No rows</div>
+                        ) : (
+                          <div className="stack-sm">
+                            {rows.map((r, rIdx) => (
+                              <div key={r.name || rIdx} className="child-row-card">
+                                <div className="row-between" style={{ marginBottom: 8 }}>
+                                  <span style={{ fontSize: 12, fontWeight: 700 }}>Row #{rIdx + 1}</span>
+                                  {!disabled && (
+                                    <button
+                                      type="button"
+                                      className="btn btn-secondary btn-sm"
+                                      style={{ minHeight: 28, padding: '0 8px' }}
+                                      onClick={() => removeChildRow(field.fieldname, rIdx)}
+                                    >
+                                      <Trash2 size={13} />
+                                    </button>
                                   )}
                                 </div>
-                              ))}
-                            </div>
+                                <div className="grid-2">
+                                  {childFields.map((cf) => (
+                                    <div key={cf.fieldname}>
+                                      {cf.fieldtype !== 'Check' && (
+                                        <label className="form-label" style={{ fontSize: 11.5 }}>
+                                          {cf.label || cf.fieldname}
+                                        </label>
+                                      )}
+                                      {renderFieldInput(
+                                        cf,
+                                        r[cf.fieldname],
+                                        (val) => updateChildCell(field.fieldname, rIdx, cf.fieldname, val),
+                                        disabled || Boolean(cf.read_only)
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            ))}
                           </div>
-                        ))}
+                        )}
                       </div>
-                    )}
-                  </div>
-                );
-              }
+                    );
+                  }
 
-              return (
-                <div key={field.fieldname} className="form-group">
-                  {field.fieldtype !== 'Check' && (
-                    <label className="form-label">
-                      {field.label || field.fieldname}
-                      {field.reqd ? ' *' : ''}
-                    </label>
-                  )}
-                  {renderFieldInput(
-                    field,
-                    doc[field.fieldname],
-                    (val) => setField(field.fieldname, val),
-                    disabled
-                  )}
-                </div>
-              );
-            })}
+                  return (
+                    <div key={field.fieldname} className="form-group">
+                      {field.fieldtype !== 'Check' && (
+                        <label className="form-label">
+                          {field.label || field.fieldname}
+                          {field.reqd ? ' *' : ''}
+                        </label>
+                      )}
+                      {renderFieldInput(
+                        field,
+                        doc[field.fieldname],
+                        (val) => setField(field.fieldname, val),
+                        disabled
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
           </div>
 
           {/* Attachments */}
@@ -583,6 +695,39 @@ export default function DocFormPage({ isSingleMode = false }) {
                   ))}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* Comments / Timeline */}
+          {!isSingle && !isNew && doc.name && (
+            <div className="erp-card stack-sm">
+              <div className="section-header">
+                <h2 className="section-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <MessageSquare size={15} color="var(--akuren-maroon)" />
+                  <span>Comments ({comments.length})</span>
+                </h2>
+              </div>
+              <form onSubmit={handleAddComment} style={{ display: 'flex', gap: 8 }}>
+                <input
+                  type="text"
+                  className="form-input"
+                  value={commentText}
+                  onChange={(e) => setCommentText(e.target.value)}
+                  placeholder="Write a comment..."
+                />
+                <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
+                  <Send size={15} />
+                </button>
+              </form>
+              {comments.map((c) => (
+                <div key={c.name} className="child-row-card" style={{ fontSize: 13 }}>
+                  <div className="row-between" style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 4 }}>
+                    <strong>{c.comment_by || 'User'}</strong>
+                    <span>{String(c.creation || '').slice(0, 16)}</span>
+                  </div>
+                  <div dangerouslySetInnerHTML={{ __html: c.content || '' }} />
+                </div>
+              ))}
             </div>
           )}
         </div>
