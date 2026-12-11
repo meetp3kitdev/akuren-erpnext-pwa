@@ -67,7 +67,6 @@ import { useAuth } from '../hooks/useAuth';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useUserPreferences } from '../hooks/useUserPreferences';
 import { ERP_MODULES } from '../config/erpModules';
-import { isSandboxMode } from '../api/sandboxStore';
 import { fetchNotifications, fetchWorkspaces } from '../api/workspace';
 import { translateErpLabel } from '../utils/erpLabels';
 import GlobalSearchModal from './GlobalSearchModal';
@@ -661,22 +660,6 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
           </div>
 
           <div className="header-actions">
-            {isSandboxMode() ? (
-              <span
-                className="badge badge-warning"
-                title="Changes stay inside this PWA only. Live ERPNext server is read-only."
-              >
-                {t('desk.pwaSandboxBadge')}
-              </span>
-            ) : (
-              <span
-                className="badge badge-success"
-                title="Connected live two-way to your local ERPNext"
-              >
-                {t('desk.localLiveBadge')}
-              </span>
-            )}
-
             {prefs.preferences.showSearchBar && (
               <button
                 type="button"
@@ -896,9 +879,8 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
               </button>
             </div>
             <div className="stack-sm" style={{ fontSize: 13.5 }}>
-              <div><strong>Application:</strong> Akuren ERP (Frappe / ERPNext v16 Mobile & Desk PWA)</div>
+              <div><strong>Application:</strong> Akuren ERP (Frappe / ERPNext v16)</div>
               <div><strong>Client:</strong> Akuren Crane Manufacturing (3K IT Solutions)</div>
-              <div><strong>Mode:</strong> {isSandboxMode() ? 'PWA Sandbox (Zero live writes)' : 'Local Live Connected'}</div>
             </div>
           </div>
         </div>

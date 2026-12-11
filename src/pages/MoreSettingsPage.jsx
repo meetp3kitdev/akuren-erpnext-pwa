@@ -17,7 +17,7 @@ import AppShell from '../components/AppShell';
 import { useAuth } from '../hooks/useAuth';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useTheme } from '../hooks/useTheme';
-import { getSandboxSummary, isSandboxMode, resetSandboxState } from '../api/sandboxStore';
+import { translateErpLabel } from '../utils/erpLabels';
 
 const LANGUAGES = [
   { code: 'en', label: 'English' },
@@ -43,8 +43,6 @@ export default function MoreSettingsPage() {
   const navigate = useNavigate();
 
   const [installPrompt, setInstallPrompt] = useState(null);
-  const [sandboxStats, setSandboxStats] = useState(() => getSandboxSummary());
-  const sandboxActive = isSandboxMode();
 
   useEffect(() => {
     const handler = (e) => {
@@ -69,10 +67,10 @@ export default function MoreSettingsPage() {
   const targetLabel =
     import.meta.env.VITE_API_BASE_URL ||
     import.meta.env.VITE_ERPNEXT_PROXY_TARGET ||
-    'Same-origin Proxy (/api)';
+    'Akuren ERP';
 
   return (
-    <AppShell title="Settings & Preferences" activeModule="settings">
+    <AppShell title={t('nav.more')} activeModule="settings">
       <div className="stack-md">
         <div className="erp-card erp-card-amber">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -105,7 +103,7 @@ export default function MoreSettingsPage() {
         {/* ERPNext Single Settings */}
         <div className="erp-card stack-sm">
           <div className="section-header">
-            <h2 className="section-title">ERPNext Settings</h2>
+            <h2 className="section-title">{translateErpLabel('Setup', i18n.language)}</h2>
           </div>
           <div className="grid-auto">
             {SINGLE_SETTINGS.map((dt) => (
@@ -117,7 +115,7 @@ export default function MoreSettingsPage() {
                 onClick={() => navigate(`/settings/${encodeURIComponent(dt)}`)}
               >
                 <Settings size={15} color="var(--akuren-maroon)" />
-                <span>{dt}</span>
+                <span>{translateErpLabel(dt, i18n.language)}</span>
               </button>
             ))}
           </div>
@@ -191,7 +189,7 @@ export default function MoreSettingsPage() {
           </select>
         </div>
 
-        {/* Connection & Sandbox Mode */}
+        {/* Connection Status */}
         <div className="erp-card stack-sm" style={{ fontSize: 13 }}>
           <div className="row-between">
             <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--text-secondary)' }}>
@@ -203,41 +201,6 @@ export default function MoreSettingsPage() {
             </span>
           </div>
           <div style={{ color: 'var(--text-muted)', wordBreak: 'break-all' }}>{targetLabel}</div>
-
-          {sandboxActive && (
-            <div
-              style={{
-                marginTop: 6,
-                paddingTop: 10,
-                borderTop: '1px solid var(--border-color)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 8,
-              }}
-            >
-              <div className="row-between">
-                <strong>PWA Local Sandbox Mode</strong>
-                <span className="badge badge-warning">Safe · Zero Server Writes</span>
-              </div>
-              <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>
-                All Add / Edit / Update / Delete changes ({sandboxStats.changeCount} local edits) stay
-                inside this browser only. Live ERPNext is never modified.
-              </div>
-              <button
-                type="button"
-                className="btn btn-danger btn-sm"
-                onClick={() => {
-                  if (!window.confirm('Clear all local PWA edits and restore original ERPNext data?')) {
-                    return;
-                  }
-                  resetSandboxState();
-                  setSandboxStats(getSandboxSummary());
-                }}
-              >
-                Reset Local PWA Changes
-              </button>
-            </div>
-          )}
         </div>
 
         <button type="button" className="btn btn-primary btn-block" onClick={handleSignOut}>
