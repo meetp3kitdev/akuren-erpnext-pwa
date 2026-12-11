@@ -50,7 +50,7 @@ export default defineConfig(({ mode }) => {
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api\//, /^\/files\//, /^\/assets\//, /^\/frappe-home/],
+          navigateFallbackDenylist: [/^\/api\//, /^\/files\//, /^\/assets\//, /^\/frappe-home/, /^\/printview/],
           runtimeCaching: [
             {
               urlPattern: /^\/files\/.*/i,
