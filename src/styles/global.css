@@ -879,3 +879,344 @@ textarea {
   gap: 10px;
   color: var(--text-muted);
 }
+
+/* =========================================================
+   Frappe v16 Sidebar Dropdowns, Dock, Popovers & My Settings
+   ========================================================= */
+.rail-divider {
+  width: 28px;
+  height: 1px;
+  background: var(--border-color);
+  margin: 4px 0;
+}
+
+.rail-dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--akuren-maroon);
+}
+
+.avatar-circle {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: #c6f6d5;
+  color: #137333;
+  font-weight: 700;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.workspace-switcher-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+
+.workspace-switcher-btn:hover {
+  background: var(--bg-subtle);
+  border-color: var(--border-color);
+}
+
+/* Sidebar Accordion Dropdown Sections (matches Screenshots 1 & 2) */
+.sidebar-accordion-group {
+  margin-top: 2px;
+}
+
+.sidebar-section-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  min-height: 36px;
+}
+
+.sidebar-section-btn:hover {
+  background: var(--bg-subtle);
+}
+
+.sidebar-dropdown-children {
+  margin-left: 17px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-bottom: 4px;
+}
+
+.sidebar-link.nested {
+  padding: 6px 10px;
+  min-height: 32px;
+  color: var(--text-secondary);
+}
+
+/* Popover Menus (Workspace menu, Help submenu, User menu) */
+.popover-menu {
+  position: absolute;
+  z-index: 80;
+  min-width: 184px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 6px;
+  box-shadow: var(--shadow-modal);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.workspace-popover {
+  top: 48px;
+  left: 10px;
+}
+
+.help-submenu {
+  top: 0;
+  left: calc(100% + 6px);
+}
+
+.user-popover {
+  bottom: 0;
+  left: calc(100% + 10px);
+}
+
+.popover-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.popover-item:hover {
+  background: var(--bg-subtle);
+}
+
+.popover-divider {
+  height: 1px;
+  background: var(--border-color);
+  margin: 4px 0;
+}
+
+/* My Settings 9-Tab Modal */
+.my-settings-dialog {
+  width: 100%;
+  max-width: 880px;
+  max-height: 90dvh;
+  background: var(--bg-card);
+  border-radius: 14px;
+  box-shadow: var(--shadow-modal);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.my-settings-nav {
+  background: var(--bg-sidebar);
+  border-bottom: 1px solid var(--border-color);
+  padding: 10px;
+}
+
+.my-settings-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+}
+
+.my-settings-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 20px 24px;
+}
+
+@media (min-width: 720px) {
+  .my-settings-dialog {
+    flex-direction: row;
+    height: 620px;
+  }
+
+  .my-settings-nav {
+    width: 210px;
+    border-bottom: none;
+    border-right: 1px solid var(--border-color);
+    flex-shrink: 0;
+  }
+
+  .my-settings-tabs {
+    flex-direction: column;
+    overflow-x: visible;
+  }
+}
+
+/* Toggle Switch & Appearance Cards */
+.settings-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.frappe-switch {
+  position: relative;
+  display: inline-block;
+  width: 38px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.frappe-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.frappe-switch-slider {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  background: var(--border-strong);
+  border-radius: 999px;
+  transition: 0.2s;
+}
+
+.frappe-switch-slider::before {
+  content: '';
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  left: 3px;
+  bottom: 3px;
+  background: #ffffff;
+  border-radius: 50%;
+  transition: 0.2s;
+}
+
+.frappe-switch input:checked + .frappe-switch-slider {
+  background: #111827;
+}
+
+[data-theme='dark'] .frappe-switch input:checked + .frappe-switch-slider {
+  background: var(--akuren-maroon);
+}
+
+.frappe-switch input:checked + .frappe-switch-slider::before {
+  transform: translateX(16px);
+}
+
+.appearance-card {
+  padding: 10px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border-color);
+  background: var(--bg-card);
+  cursor: pointer;
+  text-align: left;
+}
+
+.appearance-card.active {
+  border-color: var(--text-primary);
+}
+
+.appearance-preview.light {
+  background: linear-gradient(180deg, #f3f4f6 0%, #ffffff 100%);
+  border: 1px solid #e5e7eb;
+}
+
+.appearance-preview.dark {
+  background: linear-gradient(180deg, #1f2937 0%, #111827 100%);
+}
+
+.appearance-preview.automatic {
+  background: linear-gradient(90deg, #f3f4f6 50%, #1f2937 50%);
+}
+
+.appearance-radio {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+}
+
+.appearance-card.active .appearance-radio {
+  border: 4px solid var(--text-primary);
+}
+
+/* Frappe List Table */
+.frappe-list-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.frappe-list-table th {
+  text-align: left;
+  padding: 10px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-color);
+  white-space: nowrap;
+  text-transform: capitalize;
+}
+
+.frappe-list-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+
+.frappe-list-table tbody tr:hover {
+  background: var(--bg-subtle);
+}
+
+/* Layout & Dock Preferences */
+[data-layout='full'] .main-content {
+  max-width: 100%;
+}
+
+@media (min-width: 960px) {
+  [data-dock='floating'] .app-rail {
+    top: 12px;
+    left: 10px;
+    bottom: 12px;
+    border-radius: 14px;
+    border: 1px solid var(--border-color);
+    box-shadow: var(--shadow-modal);
+  }
+}

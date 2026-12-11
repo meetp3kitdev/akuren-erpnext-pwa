@@ -4,34 +4,56 @@ import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
   ArrowLeftRight,
+  Award,
   BarChart3,
   Bell,
   Boxes,
+  Building2,
+  Calculator,
+  ChevronDown,
   ChevronRight,
+  Database,
   Factory,
+  FolderKanban,
+  Globe,
+  HeartHandshake,
+  HelpCircle,
   Home,
+  Info,
   Landmark,
+  LayoutDashboard,
   LayoutGrid,
+  LogOut,
+  Mail,
   Menu,
-  Moon,
+  MessageSquare,
+  Monitor,
   Package,
+  Pencil,
+  Plug,
+  Printer,
   QrCode,
+  RefreshCw,
   Search,
   Settings,
+  ShieldCheck,
   ShoppingBag,
-  Sun,
-  TrendingUp,
+  ShoppingCart,
+  SlidersHorizontal,
+  Store,
   Users,
   WifiOff,
   X,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { useTheme } from '../hooks/useTheme';
+import { useUserPreferences } from '../hooks/useUserPreferences';
 import { ERP_MODULES } from '../config/erpModules';
 import { isSandboxMode } from '../api/sandboxStore';
 import { fetchNotifications, fetchWorkspaces } from '../api/workspace';
 import GlobalSearchModal from './GlobalSearchModal';
+import MySettingsModal from './MySettingsModal';
+import ManageSidebarModal from './ManageSidebarModal';
 
 const LANGUAGES = [
   { code: 'en', label: 'EN' },
@@ -39,62 +61,142 @@ const LANGUAGES = [
   { code: 'hi', label: 'हिं' },
 ];
 
-const MODULE_ICONS = {
-  Home,
+const ICON_MAP = {
+  SlidersHorizontal,
+  Calculator,
   Package,
-  ShoppingBag,
-  TrendingUp,
+  ShoppingCart,
+  Store,
   Factory,
-  Landmark,
+  HeartHandshake,
+  Award,
+  Home,
+  Building2,
   Users,
-  BarChart3,
+  ShieldCheck,
+  Printer,
+  Mail,
+  Database,
+  Plug,
   Settings,
+  Globe,
+  Landmark,
+  BarChart3,
+  ArrowLeftRight,
+  Boxes,
+  ShoppingBag,
+  LayoutDashboard,
+  FolderKanban,
 };
 
 export default function AppShell({ title, subtitle, showBack = false, activeModule, children }) {
   const { t, i18n } = useTranslation();
-  const { user, company } = useAuth();
+  const { user, company, signOut } = useAuth();
   const isOnline = useOnlineStatus();
-  const { theme, toggleTheme } = useTheme();
+  const { prefs, setAllPrefs } = useUserPreferences();
   const navigate = useNavigate();
   const location = useLocation();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [wsMenuOpen, setWsMenuOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [mySettingsOpen, setMySettingsOpen] = useState(false);
+  const [editSidebarOpen, setEditSidebarOpen] = useState(false);
+  const [manageDockOpen, setManageDockOpen] = useState(false);
+  const [aboutModal, setAboutModal] = useState(false);
+
   const [liveWorkspaces, setLiveWorkspaces] = useState([]);
   const [notifications, setNotifications] = useState([]);
+  const [openGroups, setOpenGroups] = useState({});
 
   useEffect(() => {
-    fetchWorkspaces()
-      .then((ws) => setLiveWorkspaces(ws))
-      .catch(() => {});
-    fetchNotifications(12)
-      .then((list) => setNotifications(list))
-      .catch(() => {});
+    fetchWorkspaces().then(setLiveWorkspaces).catch(() => {});
+    fetchNotifications(12).then(setNotifications).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+      if (e.key === 'Escape') {
+        setWsMenuOpen(false);
+        setUserMenuOpen(false);
+        setHelpOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const currentUrl = decodeURIComponent(location.pathname + location.search);
 
   const detectedModuleId = useMemo(() => {
     if (activeModule) return activeModule;
     const p = decodeURIComponent(location.pathname);
+    if (p.startsWith('/desk/setup')) return 'setup';
+    if (p.startsWith('/desk/accounting')) return 'accounting';
+    if (p.startsWith('/desk/selling')) return 'selling';
+    if (p.startsWith('/desk/buying')) return 'buying';
+    if (p.startsWith('/desk/manufacturing')) return 'manufacturing';
+    if (p.startsWith('/desk/stock')) return 'stock';
     if (p.startsWith('/module/')) return p.split('/module/')[1];
-    if (p.startsWith('/settings/')) return 'settings';
-    if (p.startsWith('/reports') || p.startsWith('/desk/query-report')) return 'reports';
+    if (p.startsWith('/reports') || p.startsWith('/desk/query-report')) return 'quality_reports';
     if (p.startsWith('/parts') || p.startsWith('/stock') || p.startsWith('/warehouses')) return 'stock';
-    if (p.startsWith('/doctype/')) {
-      const dt = p.split('/doctype/')[1]?.split('/')[0];
-      const hit = ERP_MODULES.find((m) =>
-        (m.groups || []).some((g) => g.items.some((i) => i.doctype === dt))
-      );
-      if (hit) return hit.id;
+
+    for (const mod of ERP_MODULES) {
+      const allModItems = [
+        ...(mod.topLinks || []),
+        ...(mod.groups || []).flatMap((g) => g.items),
+        ...(mod.bottomLinks || []),
+      ];
+      if (
+        allModItems.some(
+          (i) =>
+            decodeURIComponent(i.route) === p ||
+            (i.doctype && p.startsWith(`/doctype/${i.doctype}`)) ||
+            (i.doctype && p.startsWith(`/settings/${i.doctype}`))
+        )
+      ) {
+        return mod.id;
+      }
     }
-    return 'home';
+    return 'setup';
   }, [activeModule, location.pathname]);
 
   const currentModuleObj = useMemo(
     () => ERP_MODULES.find((m) => m.id === detectedModuleId) || ERP_MODULES[0],
     [detectedModuleId]
   );
+
+  // Initialize accordion state whenever module changes, auto-opening the group containing the active route
+  useEffect(() => {
+    const next = {};
+    (currentModuleObj.groups || []).forEach((grp) => {
+      const containsActive = grp.items.some(
+        (item) =>
+          decodeURIComponent(item.route) === decodeURIComponent(location.pathname + location.search) ||
+          decodeURIComponent(item.route) === decodeURIComponent(location.pathname)
+      );
+      next[`${currentModuleObj.id}:${grp.title}`] = containsActive || Boolean(grp.defaultOpen);
+    });
+    setOpenGroups((prev) => ({ ...next, ...prev }));
+  }, [currentModuleObj, location.pathname, location.search]);
+
+  const toggleGroup = (modId, grpTitle) => {
+    const key = `${modId}:${grpTitle}`;
+    setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const sidebarOverrides = prefs.sidebarOverrides?.[currentModuleObj.id] || {};
+  const hiddenRoutes = new Set(sidebarOverrides.hiddenRoutes || []);
+  const renamedLabels = sidebarOverrides.renamedLabels || {};
+
+  const getLabel = (route, fallback) => renamedLabels[route] || fallback;
 
   const handleLangChange = (e) => {
     const lang = e.target.value;
@@ -109,23 +211,46 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
 
   const navigateAndClose = (route) => {
     setDrawerOpen(false);
+    setWsMenuOpen(false);
+    setUserMenuOpen(false);
     navigate(route);
   };
 
   const unreadCount = notifications.filter((n) => !n.read).length;
+  const initialChar = (user?.full_name || user?.name || 'A')[0].toUpperCase();
+  const dockModules = ERP_MODULES.filter((m) => (prefs.dockModules || []).includes(m.id));
+
+  const renderSidebarLink = (item, nested = false) => {
+    if (hiddenRoutes.has(item.route)) return null;
+    const active =
+      currentUrl === decodeURIComponent(item.route) ||
+      decodeURIComponent(location.pathname) === decodeURIComponent(item.route);
+    const Icon = item.icon ? ICON_MAP[item.icon] : null;
+    return (
+      <button
+        key={item.route + item.label}
+        type="button"
+        className={`sidebar-link ${nested ? 'nested' : ''} ${active ? 'active' : ''}`}
+        onClick={() => navigateAndClose(item.route)}
+      >
+        {Icon && <Icon size={15} />}
+        <span style={{ flex: 1, fontSize: 13 }}>{getLabel(item.route, item.label)}</span>
+      </button>
+    );
+  };
 
   return (
     <div className="desk-layout">
-      {/* Desktop Frappe v16 App Rail (Dock) */}
+      {/* Left App Rail (Dock) — matches Frappe v16 screenshots */}
       <aside className="app-rail" aria-label="ERPNext App Rail">
         <button
           type="button"
           className="rail-logo-btn"
-          onClick={() => navigate('/')}
-          title="Akuren ERP"
+          onClick={() => navigate('/all-apps')}
+          title="All Apps — Akuren ERP"
         >
           <img
-            src="/icons/akuren-icon.png"
+            src="/icons/akuren-logo.png"
             onError={(e) => {
               e.currentTarget.src = '/icons/akuren-icon.svg';
             }}
@@ -133,40 +258,135 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
           />
         </button>
 
-        {ERP_MODULES.map((mod) => {
-          const Icon = MODULE_ICONS[mod.icon] || Package;
-          const active = detectedModuleId === mod.id;
-          return (
-            <button
-              key={mod.id}
-              type="button"
-              className={`rail-item ${active ? 'active' : ''}`}
-              title={mod.label}
-              onClick={() => navigate(mod.route)}
-            >
-              <Icon size={19} />
-            </button>
-          );
-        })}
+        {prefs.preferences.showSearchBar && (
+          <button
+            type="button"
+            className="rail-item"
+            title="Search (Ctrl+K)"
+            onClick={() => setSearchOpen(true)}
+          >
+            <Search size={18} />
+          </button>
+        )}
+
+        <button
+          type="button"
+          className="rail-item"
+          title="Notifications"
+          onClick={() => setNotifOpen(true)}
+          style={{ position: 'relative' }}
+        >
+          <Bell size={18} />
+          {unreadCount > 0 && <span className="rail-dot" />}
+        </button>
+
+        <button
+          type="button"
+          className="rail-item"
+          title="Stock & Scan"
+          onClick={() => navigate('/scan')}
+        >
+          <MessageSquare size={17} />
+        </button>
+
+        <div className="rail-divider" />
+
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'center' }}>
+          {dockModules.map((mod) => {
+            const Icon = ICON_MAP[mod.icon] || Package;
+            const active = detectedModuleId === mod.id;
+            return (
+              <button
+                key={mod.id}
+                type="button"
+                className={`rail-item ${active ? 'active' : ''}`}
+                title={mod.label}
+                onClick={() => navigate(mod.route)}
+              >
+                <Icon size={18} />
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Bottom User Avatar Button */}
+        <div style={{ position: 'relative', marginTop: 8 }}>
+          <button
+            type="button"
+            className="avatar-circle"
+            onClick={() => setUserMenuOpen((v) => !v)}
+            title={user?.full_name || user?.name || 'Account'}
+          >
+            {initialChar}
+          </button>
+
+          {userMenuOpen && (
+            <div className="popover-menu user-popover">
+              <button
+                type="button"
+                className="popover-item"
+                onClick={() => {
+                  setUserMenuOpen(false);
+                  setMySettingsOpen(true);
+                }}
+              >
+                <Settings size={15} />
+                <span>My Settings</span>
+              </button>
+              <button
+                type="button"
+                className="popover-item"
+                onClick={() => {
+                  setUserMenuOpen(false);
+                  setManageDockOpen(true);
+                }}
+              >
+                <Monitor size={15} />
+                <span>Manage Dock</span>
+              </button>
+              <button
+                type="button"
+                className="popover-item"
+                onClick={() => window.location.reload()}
+              >
+                <RefreshCw size={15} />
+                <span>Reload</span>
+              </button>
+              <div className="popover-divider" />
+              <button
+                type="button"
+                className="popover-item"
+                onClick={async () => {
+                  setUserMenuOpen(false);
+                  await signOut();
+                  navigate('/login', { replace: true });
+                }}
+              >
+                <LogOut size={15} />
+                <span>Logout</span>
+              </button>
+            </div>
+          )}
+        </div>
       </aside>
 
-      {drawerOpen && (
-        <div className="sidebar-backdrop" onClick={() => setDrawerOpen(false)} />
-      )}
+      {drawerOpen && <div className="sidebar-backdrop" onClick={() => setDrawerOpen(false)} />}
 
-      {/* Frappe v16 Module + Live Workspace Sidebar */}
+      {/* Frappe v16 Module Sidebar with Dropdown Sections */}
       <aside className={`desk-sidebar ${drawerOpen ? 'open' : ''}`} aria-label="Module Sidebar">
-        <div className="sidebar-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-            <img
-              src="/icons/akuren-icon.png"
-              alt="Akuren"
-              style={{ width: 24, height: 24, borderRadius: 6 }}
-            />
-            <strong style={{ fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              Akuren ERP
-            </strong>
-          </div>
+        <div className="sidebar-header" style={{ position: 'relative' }}>
+          <button
+            type="button"
+            className="workspace-switcher-btn"
+            onClick={() => {
+              setWsMenuOpen((v) => !v);
+              setHelpOpen(false);
+            }}
+          >
+            <strong style={{ fontSize: 14 }}>{currentModuleObj.label}</strong>
+            <ChevronDown size={15} />
+          </button>
+
           <button
             type="button"
             className="icon-btn mobile-only"
@@ -175,69 +395,185 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
           >
             <X size={16} />
           </button>
+
+          {wsMenuOpen && (
+            <div className="popover-menu workspace-popover">
+              <button
+                type="button"
+                className="popover-item"
+                onClick={() => navigateAndClose('/all-apps')}
+              >
+                <LayoutGrid size={15} />
+                <span>All apps</span>
+              </button>
+              <button
+                type="button"
+                className="popover-item"
+                onClick={() => {
+                  setWsMenuOpen(false);
+                  setEditSidebarOpen(true);
+                }}
+              >
+                <Pencil size={15} />
+                <span>Edit Sidebar</span>
+              </button>
+              <div style={{ position: 'relative' }}>
+                <button
+                  type="button"
+                  className="popover-item"
+                  onClick={() => setHelpOpen((v) => !v)}
+                >
+                  <HelpCircle size={15} />
+                  <span style={{ flex: 1 }}>Help</span>
+                  <ChevronRight size={14} />
+                </button>
+                {helpOpen && (
+                  <div className="popover-menu help-submenu">
+                    <button
+                      type="button"
+                      className="popover-item"
+                      onClick={() => {
+                        setWsMenuOpen(false);
+                        setHelpOpen(false);
+                        setAboutModal(true);
+                      }}
+                    >
+                      <Info size={14} />
+                      <span>About</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="popover-item"
+                      onClick={() => navigateAndClose('/more')}
+                    >
+                      <span>System Health</span>
+                    </button>
+                    <a
+                      href="https://docs.frappe.io"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="popover-item"
+                    >
+                      <span>Frappe Support</span>
+                    </a>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Mobile Quick Module Switcher */}
+        <div className="mobile-only" style={{ padding: '8px 10px 4px', borderBottom: '1px solid var(--border-color)' }}>
+          <div className="chip-row">
+            {ERP_MODULES.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                className={`chip ${detectedModuleId === m.id ? 'active' : ''}`}
+                onClick={() => navigate(m.route)}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="sidebar-scroll">
-          <div className="sidebar-group-title">Quick Modules</div>
-          {ERP_MODULES.map((mod) => {
-            const Icon = MODULE_ICONS[mod.icon] || Package;
-            const active = detectedModuleId === mod.id;
+          {/* Top Direct Links */}
+          {(currentModuleObj.topLinks || []).map((item) => renderSidebarLink(item, false))}
+
+          {/* Collapsible Dropdown Sections (click heading -> opens underneath!) */}
+          {(currentModuleObj.groups || []).map((grp) => {
+            if (hiddenRoutes.has(`section:${grp.title}`)) return null;
+            const isOpen = Boolean(openGroups[`${currentModuleObj.id}:${grp.title}`]);
+            const SecIcon = grp.icon ? ICON_MAP[grp.icon] : null;
             return (
-              <button
-                key={mod.id}
-                type="button"
-                className={`sidebar-link ${active ? 'active' : ''}`}
-                onClick={() => navigateAndClose(mod.route)}
-              >
-                <Icon size={16} />
-                <span style={{ flex: 1 }}>{mod.label}</span>
-                <ChevronRight size={14} style={{ opacity: 0.45 }} />
-              </button>
+              <div key={grp.title} className="sidebar-accordion-group">
+                <button
+                  type="button"
+                  className="sidebar-section-btn"
+                  onClick={() => toggleGroup(currentModuleObj.id, grp.title)}
+                  aria-expanded={isOpen}
+                >
+                  {SecIcon && <SecIcon size={15} color="var(--akuren-maroon)" />}
+                  <span style={{ flex: 1 }}>
+                    {getLabel(`section:${grp.title}`, grp.title)}
+                  </span>
+                  {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                </button>
+
+                {isOpen && (
+                  <div className="sidebar-dropdown-children">
+                    {grp.items.map((item) => renderSidebarLink(item, true))}
+                  </div>
+                )}
+              </div>
             );
           })}
 
+          {/* Bottom Direct Links */}
+          {(currentModuleObj.bottomLinks || []).map((item) => renderSidebarLink(item, false))}
+
+          {/* Live Server Workspaces Dropdown */}
           {liveWorkspaces.length > 0 && (
-            <div>
-              <div className="sidebar-group-title">Live ERPNext Workspaces</div>
-              {liveWorkspaces.map((ws) => {
-                const route = ws.fallbackRoute || `/desk/${ws.slug}`;
-                const active = location.pathname === route;
-                return (
-                  <button
-                    key={ws.name}
-                    type="button"
-                    className={`sidebar-link ${active ? 'active' : ''}`}
-                    onClick={() => navigateAndClose(route)}
-                  >
-                    <Boxes size={15} />
-                    <span style={{ flex: 1, fontSize: 13 }}>{ws.title || ws.name}</span>
-                  </button>
-                );
-              })}
+            <div className="sidebar-accordion-group" style={{ marginTop: 8 }}>
+              <button
+                type="button"
+                className="sidebar-section-btn"
+                onClick={() => toggleGroup('global', 'live_workspaces')}
+                aria-expanded={Boolean(openGroups['global:live_workspaces'])}
+              >
+                <Boxes size={15} color="var(--akuren-maroon)" />
+                <span style={{ flex: 1 }}>All ERPNext Workspaces</span>
+                {openGroups['global:live_workspaces'] ? (
+                  <ChevronDown size={14} />
+                ) : (
+                  <ChevronRight size={14} />
+                )}
+              </button>
+              {openGroups['global:live_workspaces'] && (
+                <div className="sidebar-dropdown-children">
+                  {liveWorkspaces.map((ws) => {
+                    const route = ws.fallbackRoute || `/desk/${ws.slug}`;
+                    return (
+                      <button
+                        key={ws.name}
+                        type="button"
+                        className={`sidebar-link nested ${location.pathname === route ? 'active' : ''}`}
+                        onClick={() => navigateAndClose(route)}
+                      >
+                        <span style={{ flex: 1, fontSize: 13 }}>{ws.title || ws.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
-          {currentModuleObj.groups &&
-            currentModuleObj.groups.map((grp) => (
-              <div key={grp.title}>
-                <div className="sidebar-group-title">{grp.title}</div>
-                {grp.items.map((item) => {
-                  const active =
-                    decodeURIComponent(location.pathname + location.search) ===
-                    decodeURIComponent(item.route);
-                  return (
-                    <button
-                      key={item.route + item.label}
-                      type="button"
-                      className={`sidebar-link ${active ? 'active' : ''}`}
-                      onClick={() => navigateAndClose(item.route)}
-                    >
-                      <span style={{ flex: 1, fontSize: 13 }}>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
+          {/* Mobile Drawer User / My Settings Quick Footer */}
+          <div className="mobile-only" style={{ marginTop: 14, paddingTop: 10, borderTop: '1px solid var(--border-color)' }}>
+            <button
+              type="button"
+              className="sidebar-link"
+              onClick={() => {
+                setDrawerOpen(false);
+                setMySettingsOpen(true);
+              }}
+            >
+              <Settings size={15} />
+              <span>My Settings</span>
+            </button>
+            <button
+              type="button"
+              className="sidebar-link"
+              onClick={() => navigateAndClose('/more')}
+            >
+              <SlidersHorizontal size={15} />
+              <span>PWA & Server Preferences</span>
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -290,47 +626,26 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
               </span>
             )}
 
-            <button
-              type="button"
-              className="awesomebar-trigger"
-              onClick={() => setSearchOpen(true)}
-              aria-label="Search ERPNext"
-            >
-              <Search size={15} />
-              <span style={{ fontSize: 12.5 }}>Search...</span>
-            </button>
+            {prefs.preferences.showSearchBar && (
+              <button
+                type="button"
+                className="awesomebar-trigger"
+                onClick={() => setSearchOpen(true)}
+                aria-label="Search ERPNext"
+              >
+                <Search size={15} />
+                <span style={{ fontSize: 12.5 }}>Search...</span>
+              </button>
+            )}
 
             <button
               type="button"
-              className="icon-btn"
-              onClick={() => setNotifOpen(true)}
-              title="Notifications"
-              style={{ position: 'relative' }}
+              className="avatar-circle mobile-only"
+              style={{ width: 32, height: 32, fontSize: 13 }}
+              onClick={() => setMySettingsOpen(true)}
+              title="My Settings"
             >
-              <Bell size={16} />
-              {unreadCount > 0 && (
-                <span
-                  style={{
-                    position: 'absolute',
-                    top: 4,
-                    right: 4,
-                    width: 7,
-                    height: 7,
-                    borderRadius: '50%',
-                    background: 'var(--akuren-maroon)',
-                  }}
-                />
-              )}
-            </button>
-
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={toggleTheme}
-              title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              aria-label="Toggle theme"
-            >
-              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+              {initialChar}
             </button>
 
             <select
@@ -418,18 +733,58 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
       </nav>
 
       <GlobalSearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
+      <MySettingsModal isOpen={mySettingsOpen} onClose={() => setMySettingsOpen(false)} />
+      <ManageSidebarModal
+        isOpen={editSidebarOpen}
+        moduleObj={currentModuleObj}
+        onClose={() => setEditSidebarOpen(false)}
+      />
 
+      {/* Manage Dock Modal */}
+      {manageDockOpen && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setManageDockOpen(false)}>
+          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="section-header">
+              <strong>Manage Dock</strong>
+              <button type="button" className="icon-btn" onClick={() => setManageDockOpen(false)}>
+                <X size={16} />
+              </button>
+            </div>
+            <div className="stack-sm">
+              {ERP_MODULES.map((m) => {
+                const enabled = (prefs.dockModules || []).includes(m.id);
+                return (
+                  <label key={m.id} className="child-row-card row-between" style={{ cursor: 'pointer' }}>
+                    <span style={{ fontWeight: 600 }}>{m.label}</span>
+                    <input
+                      type="checkbox"
+                      checked={enabled}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setAllPrefs((prev) => ({
+                          ...prev,
+                          dockModules: checked
+                            ? [...new Set([...(prev.dockModules || []), m.id])]
+                            : (prev.dockModules || []).filter((id) => id !== m.id),
+                        }));
+                      }}
+                      style={{ width: 18, height: 18 }}
+                    />
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Notifications Modal */}
       {notifOpen && (
         <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setNotifOpen(false)}>
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="section-header">
               <strong>Notifications</strong>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                style={{ width: 34, padding: 0 }}
-                onClick={() => setNotifOpen(false)}
-              >
+              <button type="button" className="icon-btn" onClick={() => setNotifOpen(false)}>
                 <X size={16} />
               </button>
             </div>
@@ -465,6 +820,25 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
                 ))}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* About Modal */}
+      {aboutModal && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setAboutModal(false)}>
+          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="section-header">
+              <strong>About Akuren ERP PWA</strong>
+              <button type="button" className="icon-btn" onClick={() => setAboutModal(false)}>
+                <X size={16} />
+              </button>
+            </div>
+            <div className="stack-sm" style={{ fontSize: 13.5 }}>
+              <div><strong>Application:</strong> Akuren ERP (Frappe / ERPNext v16 Mobile & Desk PWA)</div>
+              <div><strong>Client:</strong> Akuren Crane Manufacturing (3K IT Solutions)</div>
+              <div><strong>Mode:</strong> {isSandboxMode() ? 'PWA Sandbox (Zero live writes)' : 'Local Live Connected'}</div>
+            </div>
           </div>
         </div>
       )}

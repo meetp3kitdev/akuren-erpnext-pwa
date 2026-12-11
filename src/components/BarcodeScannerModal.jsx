@@ -1,18 +1,24 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { useTranslation } from 'react-i18next';
-import { Camera, ImagePlus, Keyboard, RefreshCw, X } from 'lucide-react';
+import { Camera, ImagePlus, Keyboard, RefreshCw, ShieldAlert, X } from 'lucide-react';
 
 export default function BarcodeScannerModal({ isOpen, onClose, onDetected, title }) {
   const { t } = useTranslation();
   const scannerId = useId().replace(/:/g, '_');
   const instanceRef = useRef(null);
+  const startingRef = useRef(false);
+  const onDetectedRef = useRef(onDetected);
+
+  useEffect(() => {
+    onDetectedRef.current = onDetected;
+  }, [onDetected]);
 
   const [manualCode, setManualCode] = useState('');
   const [cameraError, setCameraError] = useState('');
+  const [permState, setPermState] = useState('prompt'); // 'granted' | 'denied' | 'prompt'
   const [scanning, setScanning] = useState(false);
   const [decodingFile, setDecodingFile] = useState(false);
-  const [retryTick, setRetryTick] = useState(0);
 
   const stopInstance = useCallback(async () => {
     const inst = instanceRef.current;
@@ -28,51 +34,47 @@ export default function BarcodeScannerModal({ isOpen, onClose, onDetected, title
     }
   }, []);
 
-  useEffect(() => {
-    if (!isOpen) {
-      stopInstance();
-      return;
+  const checkPermissionState = useCallback(async () => {
+    try {
+      if (navigator.permissions?.query) {
+        const res = await navigator.permissions.query({ name: 'camera' });
+        setPermState(res.state);
+        return res.state;
+      }
+    } catch {
+      // Safari / some WebViews don't support camera permissions.query
     }
+    return 'prompt';
+  }, []);
 
-    let cancelled = false;
+  const launchCamera = useCallback(async () => {
+    if (startingRef.current) return;
+    startingRef.current = true;
 
-    async function startScanner() {
+    try {
       await stopInstance();
       setCameraError('');
       setScanning(false);
 
       if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
         setCameraError(
-          'Live camera API is blocked in this browser view. Tap "Open in Chrome" (⋮ menu) or use "Scan Photo" below.'
+          'Camera requires HTTPS or localhost. If opened inside WhatsApp/in-app browser, tap ⋮ -> Open in Chrome, or use "Scan Using Camera Photo" below.'
         );
         return;
       }
 
-      // Explicitly request camera stream once so Android Chrome / WebView grants permission cleanly
-      try {
-        const probeStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' } },
-          audio: false,
-        });
-        probeStream.getTracks().forEach((tr) => tr.stop());
-      } catch (permErr) {
-        if (cancelled) return;
-        const msg =
-          typeof permErr === 'string'
-            ? permErr
-            : `${permErr?.name || 'CameraError'}: ${permErr?.message || 'Permission denied or camera busy'}`;
+      const currentPerm = await checkPermissionState();
+      if (currentPerm === 'denied') {
         setCameraError(
-          `${msg}. If opened from WhatsApp/in-app browser, tap ⋮ -> Open in Chrome, or use "Scan Photo" below.`
+          'Camera is blocked in Chrome/Site Settings for this app. Tap the lock/settings icon (or Chrome ⋮ -> Site settings -> Camera -> Allow), or use "Scan Using Camera Photo" below.'
         );
         return;
       }
-
-      if (cancelled) return;
 
       const scanConfig = {
         fps: 10,
         qrbox: (viewW, viewH) => {
-          const w = Math.max(180, Math.min(280, Math.floor(viewW * 0.78)));
+          const w = Math.max(180, Math.min(270, Math.floor(viewW * 0.78)));
           const h = Math.max(120, Math.min(180, Math.floor(viewH * 0.55)));
           return { width: w, height: h };
         },
@@ -82,49 +84,66 @@ export default function BarcodeScannerModal({ isOpen, onClose, onDetected, title
       instanceRef.current = instance;
 
       const onSuccess = async (decodedText) => {
-        if (cancelled) return;
-        cancelled = true;
         await stopInstance();
-        onDetected(decodedText);
+        onDetectedRef.current?.(decodedText);
       };
 
+      // Single clean camera start without pre-probing getUserMedia twice
       try {
-        const cameras = await Html5Qrcode.getCameras().catch(() => []);
-        const backCam =
-          cameras.find((c) => /back|rear|environment/i.test(c.label || '')) ||
-          cameras[cameras.length - 1];
-
-        if (backCam?.id) {
-          await instance.start(backCam.id, scanConfig, onSuccess, () => {});
-        } else {
-          await instance.start({ facingMode: 'environment' }, scanConfig, onSuccess, () => {});
-        }
-        if (!cancelled) setScanning(true);
+        await instance.start({ facingMode: 'environment' }, scanConfig, onSuccess, () => {});
+        setPermState('granted');
+        setScanning(true);
       } catch (err1) {
         try {
+          const cameras = await Html5Qrcode.getCameras().catch(() => []);
+          const backCam =
+            cameras.find((c) => /back|rear|environment/i.test(c.label || '')) ||
+            cameras[cameras.length - 1];
+          if (backCam?.id) {
+            await instance.start(backCam.id, scanConfig, onSuccess, () => {});
+            setPermState('granted');
+            setScanning(true);
+            return;
+          }
           await instance.start({ facingMode: 'user' }, scanConfig, onSuccess, () => {});
-          if (!cancelled) setScanning(true);
+          setPermState('granted');
+          setScanning(true);
         } catch (err2) {
-          if (cancelled) return;
           setScanning(false);
           const raw = err2 || err1;
-          const msg =
-            typeof raw === 'string' ? raw : raw?.message || t('scan.cameraUnavailable');
-          setCameraError(
-            `${msg}. Tap ⋮ -> Open in Chrome if using an in-app browser, or use "Scan Photo" below.`
-          );
+          const msg = typeof raw === 'string' ? raw : `${raw?.name || ''} ${raw?.message || ''}`.trim();
+          await checkPermissionState();
+          if (/NotAllowedError|Permission/i.test(msg)) {
+            setPermState('denied');
+            setCameraError(
+              'Camera permission is currently blocked for this site/PWA. Enable Camera in Chrome Site Settings (Lock/Tune icon -> Permissions -> Camera -> Allow) or Android App Info -> Permissions -> Camera, then tap Retry Camera — OR use "Scan Using Camera Photo" below.'
+            );
+          } else {
+            setCameraError(
+              `${msg || t('scan.cameraUnavailable')}. You can still scan anytime with "Scan Using Camera Photo" below.`
+            );
+          }
         }
       }
+    } finally {
+      startingRef.current = false;
     }
+  }, [checkPermissionState, scannerId, stopInstance, t]);
 
-    const timer = setTimeout(startScanner, 150);
+  useEffect(() => {
+    if (!isOpen) {
+      stopInstance();
+      return;
+    }
+    const timer = setTimeout(() => {
+      launchCamera();
+    }, 80);
 
     return () => {
-      cancelled = true;
       clearTimeout(timer);
       stopInstance();
     };
-  }, [isOpen, retryTick, scannerId, onDetected, stopInstance, t]);
+  }, [isOpen, launchCamera, stopInstance]);
 
   if (!isOpen) return null;
 
@@ -148,7 +167,10 @@ export default function BarcodeScannerModal({ isOpen, onClose, onDetected, title
       fileScanner.clear();
       onDetected(decoded);
     } catch (err) {
-      const msg = typeof err === 'string' ? err : err?.message || 'No barcode or QR code detected in photo.';
+      const msg =
+        typeof err === 'string'
+          ? err
+          : err?.message || 'No barcode or QR code detected in photo. Hold steady and try closer.';
       setCameraError(msg);
     } finally {
       setDecodingFile(false);
@@ -193,13 +215,13 @@ export default function BarcodeScannerModal({ isOpen, onClose, onDetected, title
             </div>
           )}
           {cameraError && (
-            <div className="center-state" style={{ color: '#FCA5A5', minHeight: 180, padding: 14 }}>
-              <Camera size={28} />
-              <div style={{ fontSize: 12.5, lineHeight: 1.4 }}>{cameraError}</div>
+            <div className="center-state" style={{ color: '#FCA5A5', minHeight: 190, padding: 14 }}>
+              {permState === 'denied' ? <ShieldAlert size={28} /> : <Camera size={28} />}
+              <div style={{ fontSize: 12.5, lineHeight: 1.45 }}>{cameraError}</div>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
-                onClick={() => setRetryTick((n) => n + 1)}
+                onClick={launchCamera}
               >
                 <RefreshCw size={14} /> Retry Camera
               </button>

@@ -1,7 +1,9 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './hooks/useAuth';
+import { PreferencesProvider } from './hooks/useUserPreferences';
 import LoginPage from './pages/LoginPage';
+import AllAppsPage from './pages/AllAppsPage';
 import DashboardPage from './pages/DashboardPage';
 import ModuleHomePage from './pages/ModuleHomePage';
 import WorkspacePage from './pages/WorkspacePage';
@@ -53,6 +55,7 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<PublicOnlyRoute><LoginPage /></PublicOnlyRoute>} />
+      <Route path="/all-apps" element={<ProtectedRoute><AllAppsPage /></ProtectedRoute>} />
       <Route path="/" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
 
       {/* Frappe v16 /desk Mirror Routes */}
@@ -87,9 +90,11 @@ function AppRoutes() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <AppRoutes />
-      </AuthProvider>
+      <PreferencesProvider>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </PreferencesProvider>
     </BrowserRouter>
   );
 }
